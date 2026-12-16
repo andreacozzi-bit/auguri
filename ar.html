@@ -214,11 +214,37 @@
     async function start() {
       try {
         setup();
+        document.getElementById('hint').style.display = 'block';
         await mindarThree.start();
+
+        // --- iPhone: assicura che il VIDEO della fotocamera si veda ---
+        var v = mindarThree.video || document.querySelector('video');
+        if (v) {
+          v.setAttribute('playsinline', '');
+          v.setAttribute('webkit-playsinline', '');
+          v.setAttribute('autoplay', '');
+          v.muted = true; v.defaultMuted = true;
+          Object.assign(v.style, {
+            position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh',
+            objectFit: 'cover', zIndex: '1', background: '#000'
+          });
+          try { await v.play(); } catch (e) {}
+        }
+        var cv = renderer.domElement;
+        Object.assign(cv.style, {
+          position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh', zIndex: '2'
+        });
+
         renderer.setAnimationLoop(function () { update(); renderer.render(scene, camera); });
+        window.dispatchEvent(new Event('resize'));
         document.getElementById('start').style.display = 'none';
+
+        // diagnostica: se dopo 2s il video non ha immagine, avvisa
+        setTimeout(function () {
+          if (v && v.videoWidth === 0) showErr('Il video della fotocamera non si attiva. Prova a ricaricare, o apri in Safari.');
+        }, 2000);
       } catch (e) {
-        showErr('Fotocamera non disponibile: ' + (e && e.message ? e.message : e));
+        showErr('Fotocamera: ' + (e && e.message ? e.message : e));
       }
     }
     document.getElementById('go').addEventListener('click', start);
