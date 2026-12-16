@@ -56,8 +56,8 @@
 
     var CONFIG = {
       lights: num('n', 150),
-      height: num('h', 1.3),        // altezza albero (unità = larghezza biglietto)
-      baseRadius: num('r', 0.42),
+      height: num('h', 0.85),       // altezza albero (unità = larghezza biglietto)
+      baseRadius: num('r', 0.30),
       wraps: num('wraps', 9),
       star: num('star', 0.9),
       colored: num('col', 0.3),
@@ -168,7 +168,8 @@
       points = new THREE.Points(geometry, material);
     }
 
-    var mindarThree, renderer, scene, camera, anchor, spinner, startTime = 0, pixelRatio = 1;
+    var mindarThree, renderer, scene, camera, anchor, spinner, backdrop, startTime = 0, pixelRatio = 1;
+    var _camPos = new THREE.Vector3();
 
     function setup() {
       mindarThree = new MindARThree({
@@ -186,7 +187,7 @@
         vertexColors: true,
         transparent: true,
         depthWrite: false,
-        depthTest: true,
+        depthTest: false,
         blending: THREE.AdditiveBlending,
         sizeAttenuation: true
       });
@@ -202,13 +203,16 @@
 
       anchor = mindarThree.addAnchor(0);
 
-      // sfondo scuro sul biglietto: le luci additive sul bianco non si vedrebbero
-      var dark = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.7, 1.45),
-        new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true, depthWrite: false })
+      // sfondo scuro "a nuvola" SEMPRE rivolto alla fotocamera, dietro l'albero:
+      // le luci chiare sul biglietto bianco altrimenti sparirebbero. DoubleSide così
+      // si vede comunque, qualunque sia l'orientamento dell'ancora.
+      backdrop = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.9, 1.9),
+        new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true,
+          depthWrite: false, depthTest: false, side: THREE.DoubleSide })
       );
-      dark.position.z = 0.001; dark.renderOrder = 1;
-      anchor.group.add(dark);
+      backdrop.renderOrder = 0;
+      anchor.group.add(backdrop);
       anchor.group.add(treeGroup);
 
       if (DEBUG) {
@@ -246,6 +250,12 @@
       material.size = CONFIG.pointSize * (1 + 0.12 * Math.sin(elapsed * 3.0)); // lieve respiro
       spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
       spinner.rotation.y = elapsed * CONFIG.autoSpin;
+      // lo sfondo scuro guarda sempre la fotocamera (billboard)
+      if (backdrop) {
+        camera.getWorldPosition(_camPos);
+        anchor.group.worldToLocal(_camPos);
+        backdrop.lookAt(_camPos);
+      }
     }
 
     async function start() {
