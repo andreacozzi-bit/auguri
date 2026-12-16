@@ -27,6 +27,8 @@
       text-shadow: 0 0 14px rgba(255,200,90,.5); display: none; pointer-events: none; }
     #err { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 40; color: #ffb4b4;
       font-size: 13px; text-align: center; display: none; }
+    #status { position: fixed; left: 0; right: 0; top: 12px; z-index: 25; text-align: center;
+      font-size: 13px; color: #bfe9ff; text-shadow: 0 0 6px #000; pointer-events: none; }
   </style>
   <script src="tree-model.js"></script>
   <script type="importmap">
@@ -42,6 +44,7 @@
     <div class="sub">premi e inquadra</div>
   </div>
   <div id="hint">inquadra il biglietto ✦</div>
+  <div id="status">cerco il biglietto…</div>
   <div id="err"></div>
 
   <script type="module">
@@ -70,6 +73,7 @@
       scale: num('s', 1.0)           // ridimensiona tutto l'albero
     };
 
+    var DEBUG = (Q.get('debug') !== '0');   // riquadro verde + stato (debug=0 per toglierli)
     var err = document.getElementById('err');
     function showErr(m) { err.style.display = 'block'; err.textContent = m; }
 
@@ -84,6 +88,19 @@
       grd.addColorStop(0.75, 'rgba(255,255,255,0.08)');
       grd.addColorStop(1.0, 'rgba(255,255,255,0.0)');
       g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // alone scuro: dà contrasto alle luci additive sul biglietto bianco
+    function makeDarkTexture() {
+      var c = document.createElement('canvas'); c.width = c.height = 256;
+      var g = c.getContext('2d');
+      var grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grd.addColorStop(0.0, 'rgba(2,3,10,0.85)');
+      grd.addColorStop(0.55, 'rgba(2,3,10,0.72)');
+      grd.addColorStop(0.85, 'rgba(2,3,10,0.25)');
+      grd.addColorStop(1.0, 'rgba(2,3,10,0.0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
       return new THREE.CanvasTexture(c);
     }
 
@@ -158,7 +175,8 @@
       mindarThree = new MindARThree({
         container: document.body,
         imageTargetSrc: 'targets.mind',
-        uiScanning: 'no', uiLoading: 'no'
+        uiScanning: 'no', uiLoading: 'no',
+        maxTrack: 1, warmupTolerance: 0, missTolerance: 3
       });
       renderer = mindarThree.renderer; scene = mindarThree.scene; camera = mindarThree.camera;
       pixelRatio = renderer.getPixelRatio();
@@ -175,6 +193,7 @@
       });
 
       buildTree();
+      points.renderOrder = 2;
       spinner = new THREE.Group();
       spinner.add(points);
       var treeGroup = new THREE.Group();
@@ -183,11 +202,31 @@
       treeGroup.scale.setScalar(CONFIG.scale);
 
       anchor = mindarThree.addAnchor(0);
+
+      // sfondo scuro sul biglietto: le luci additive sul bianco non si vedrebbero
+      var dark = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.7, 1.45),
+        new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true, depthWrite: false })
+      );
+      dark.position.z = 0.001; dark.renderOrder = 1;
+      anchor.group.add(dark);
       anchor.group.add(treeGroup);
 
+      if (DEBUG) {
+        var box = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25),
+          new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true }));
+        box.position.z = 0.15; box.renderOrder = 3;
+        anchor.group.add(box);
+      }
+
       var hint = document.getElementById('hint');
-      anchor.onTargetFound = function () { startTime = performance.now(); };
-      anchor.onTargetLost = function () {};
+      var status = document.getElementById('status');
+      var found = 0;
+      anchor.onTargetFound = function () {
+        startTime = performance.now(); found++;
+        if (status) status.textContent = 'biglietto TROVATO ✓ (' + found + ')';
+      };
+      anchor.onTargetLost = function () { if (status) status.textContent = 'biglietto perso — reinquadra'; };
       // mostra il suggerimento quando non sta vedendo il biglietto
       setInterval(function () { hint.style.display = anchor.visible ? 'none' : 'block'; }, 300);
     }
