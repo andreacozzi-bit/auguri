@@ -65,8 +65,8 @@
       travel: num('travel', 1.3),
       spiralSpin: num('spin', 3.0),
       glowSize: num('glow', 7),      // (non più usato)
-      pointSize: num('ps', 34),      // grandezza luci in PIXEL (da tarare)
-      bright: num('bri', 2.4),       // spinta di luminosità
+      pointSize: num('ps', 26),      // scala luci in PIXEL (da tarare)
+      bright: num('bri', 1.15),      // luminosità base (più basso = meno "bianco bruciato")
       twinkleSpeed: 2.2,
       twinkleAmount: 0.75,
       floatAmp: num('float', 0.03),
@@ -75,7 +75,7 @@
       scale: num('s', 1.0)           // ridimensiona tutto l'albero
     };
 
-    var DEBUG = (Q.get('debug') !== '0');   // riquadro verde + stato (debug=0 per toglierli)
+    var DEBUG = (Q.get('debug') === '1');   // riquadro verde + stato (debug=1 per riattivarli)
     var err = document.getElementById('err');
     function showErr(m) { err.style.display = 'block'; err.textContent = m; }
 
@@ -85,9 +85,9 @@
       var g = c.getContext('2d');
       var grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
       grd.addColorStop(0.0, 'rgba(255,255,255,1.0)');
-      grd.addColorStop(0.2, 'rgba(255,255,255,0.85)');
-      grd.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-      grd.addColorStop(0.75, 'rgba(255,255,255,0.08)');
+      grd.addColorStop(0.10, 'rgba(255,255,255,0.95)');
+      grd.addColorStop(0.26, 'rgba(255,255,255,0.45)');
+      grd.addColorStop(0.52, 'rgba(255,255,255,0.12)');
       grd.addColorStop(1.0, 'rgba(255,255,255,0.0)');
       g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
       return new THREE.CanvasTexture(c);
@@ -98,10 +98,11 @@
       var c = document.createElement('canvas'); c.width = c.height = 256;
       var g = c.getContext('2d');
       var grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-      grd.addColorStop(0.0, 'rgba(0,0,3,0.98)');
-      grd.addColorStop(0.5, 'rgba(0,0,3,0.95)');
-      grd.addColorStop(0.78, 'rgba(0,0,3,0.6)');
-      grd.addColorStop(1.0, 'rgba(0,0,3,0.0)');
+      grd.addColorStop(0.0, 'rgba(1,2,6,0.9)');
+      grd.addColorStop(0.35, 'rgba(1,2,6,0.8)');
+      grd.addColorStop(0.62, 'rgba(1,2,6,0.48)');
+      grd.addColorStop(0.85, 'rgba(1,2,6,0.14)');
+      grd.addColorStop(1.0, 'rgba(1,2,6,0.0)');
       g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
       return new THREE.CanvasTexture(c);
     }
@@ -109,18 +110,18 @@
     var VERT = [
       'attribute float aSize;', 'attribute float aPhase;', 'attribute float aAlpha;',
       'attribute float aSpeed;', 'attribute vec3 aColor;',
-      'uniform float uTime;', 'uniform float uTwSpeed;', 'uniform float uTwAmt;', 'uniform float uScale;',
+      'uniform float uTime;', 'uniform float uTwSpeed;', 'uniform float uTwAmt;', 'uniform float uSize;',
       'varying vec3 vColor;', 'varying float vAlpha;',
       'void main() {',
       '  float spd = aSpeed * uTwSpeed;',
       '  float w = 0.5 + 0.5 * sin(uTime * spd + aPhase);',
-      '  float spark = pow(w, 5.0);',
-      '  float bri = 1.0 + uTwAmt * 2.0 * spark;',
-      '  float szf = 1.0 + uTwAmt * 0.7 * spark;',
+      '  float spark = pow(w, 4.0);',
+      '  float bri = 1.0 + uTwAmt * 1.3 * spark;',       // scintillio
+      '  float szf = 1.0 + uTwAmt * 0.45 * spark;',
       '  vColor = aColor * bri; vAlpha = aAlpha;',
       '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
-      '  float sz = aSize * szf * (uScale / -mv.z);',
-      '  gl_PointSize = min(sz, 420.0);',
+      '  float sz = uSize * aSize * szf;',               // px fissi * dimensione per-luce (profondità)
+      '  gl_PointSize = clamp(sz, 3.0, 180.0);',
       '  gl_Position = projectionMatrix * mv;',
       '}'
     ].join('\n');
@@ -164,10 +165,13 @@
       }
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+      geometry.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
       points = new THREE.Points(geometry, material);
       points.frustumCulled = false;   // la geometria cambia: niente scarto fuori-frustum
-      geometry.computeBoundingSphere();
     }
 
     var mindarThree, renderer, scene, camera, anchor, spinner, backdrop, startTime = 0, pixelRatio = 1;
@@ -183,15 +187,14 @@
       renderer = mindarThree.renderer; scene = mindarThree.scene; camera = mindarThree.camera;
       pixelRatio = renderer.getPixelRatio();
 
-      material = new THREE.PointsMaterial({
-        size: CONFIG.pointSize,
-        map: makeGlowTexture(),
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-        blending: THREE.AdditiveBlending,
-        sizeAttenuation: false
+      material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 }, uTwSpeed: { value: CONFIG.twinkleSpeed },
+          uTwAmt: { value: CONFIG.twinkleAmount },
+          uSize: { value: CONFIG.pointSize }, uTex: { value: makeGlowTexture() }
+        },
+        vertexShader: VERT, fragmentShader: FRAG,
+        transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending
       });
 
       buildTree();
@@ -209,7 +212,7 @@
       // le luci chiare sul biglietto bianco altrimenti sparirebbero. DoubleSide così
       // si vede comunque, qualunque sia l'orientamento dell'ancora.
       backdrop = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.6, 1.6),
+        new THREE.PlaneGeometry(2.1, 2.1),
         new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true,
           depthWrite: false, depthTest: false, side: THREE.DoubleSide })
       );
@@ -228,6 +231,7 @@
 
       var hint = document.getElementById('hint');
       var status = document.getElementById('status');
+      if (status && !DEBUG) status.style.display = 'none';
       var found = 0;
       anchor.onTargetFound = function () {
         startTime = performance.now(); found++;
@@ -240,7 +244,7 @@
 
     function update() {
       var elapsed = (performance.now() - startTime) / 1000;
-      var posAttr = geometry.getAttribute('position');
+      var posAttr = geometry.getAttribute('position'), alAttr = geometry.getAttribute('aAlpha');
       for (var i = 0; i < N; i++) {
         var p = (elapsed - delays[i]) / CONFIG.travel; p = Math.max(0, Math.min(1, p));
         var e = easeOutCubic(p), tg = targets[i], st = starts[i];
@@ -248,10 +252,11 @@
         positions[i*3] = Math.cos(angle) * radius;
         positions[i*3+1] = y;
         positions[i*3+2] = Math.sin(angle) * radius;
+        alphas[i] = p;
       }
-      posAttr.needsUpdate = true;
+      posAttr.needsUpdate = true; alAttr.needsUpdate = true;
+      material.uniforms.uTime.value = elapsed;
       var formed = Math.min(1, elapsed / CONFIG.riseDuration);
-      material.size = CONFIG.pointSize * (1 + 0.12 * Math.sin(elapsed * 3.0)); // lieve respiro
       spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
       spinner.rotation.y = elapsed * CONFIG.autoSpin;
     }
