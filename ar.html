@@ -72,7 +72,12 @@
       floatAmp: num('float', 0.03),
       floatSpeed: 0.75,
       autoSpin: num('rot', 0.15),
-      scale: num('s', 0.9)           // ridimensiona tutto l'albero
+      scale: num('s', 0.9),          // ridimensiona tutto l'albero
+      labScale: num('lab', 0.58),    // larghezza scritta "Buon Natale / Andrea"
+      labX: num('labx', 0),
+      labY: num('laby', 0.0),
+      labZ: num('labz', 0.06),       // quanto sporge dal biglietto
+      showLabel: Q.get('label') !== '0'
     };
 
     var DEBUG = (Q.get('debug') === '1');   // riquadro verde + stato (debug=1 per riattivarli)
@@ -140,6 +145,44 @@
       '}'
     ].join('\n');
 
+    // ---- scritta di luci "Buon Natale / Andrea" (ad arco, come base dell'albero) ----
+    function drawArcText(g, text, cx, cy, radius, font, fill, shadow) {
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = shadow; g.shadowBlur = 30; g.fillStyle = fill;
+      var widths = [], total = 0, i;
+      for (i = 0; i < text.length; i++) { var w = g.measureText(text[i]).width; widths.push(w); total += w; }
+      var a = -(total / radius) / 2;
+      for (i = 0; i < text.length; i++) {
+        var ca = a + (widths[i] / 2) / radius;
+        var x = cx + radius * Math.sin(ca);
+        var y = cy + radius * Math.cos(ca) - radius;
+        g.save(); g.translate(x, y); g.rotate(-ca);
+        for (var p = 0; p < 3; p++) g.fillText(text[i], 0, 0);
+        g.restore();
+        a += widths[i] / radius;
+      }
+    }
+    function createPlaque() {
+      var W = 1024, H = 448;
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      var g = c.getContext('2d');
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 30;
+      drawArcText(g, 'Buon Natale', W / 2, H * 0.40, 1200,
+        '600 116px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
+        '#fffaf0', 'rgba(255,241,214,0.95)');
+      drawArcText(g, 'Andrea', W / 2, H * 0.70, 1200,
+        '600 122px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
+        '#ffce5a', 'rgba(255,196,84,0.95)');
+      var tex = new THREE.CanvasTexture(c);
+      var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0,
+        depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      var geo = new THREE.PlaneGeometry(2.0, 2.0 * H / W);
+      var m = new THREE.Mesh(geo, mat);
+      m.scale.setScalar(CONFIG.labScale / 2.0);
+      m.renderOrder = 5;
+      return m;
+    }
+
     function easeOutCubic(x){ return 1 - Math.pow(1 - x, 3); }
     function lerp(a,b,t){ return a + (b - a) * t; }
 
@@ -183,8 +226,9 @@
       points.frustumCulled = false;   // la geometria cambia: niente scarto fuori-frustum
     }
 
-    var mindarThree, renderer, scene, camera, anchor, spinner, backdrop, startTime = 0, pixelRatio = 1;
+    var mindarThree, renderer, scene, camera, anchor, spinner, backdrop, plaque = null, startTime = 0, pixelRatio = 1;
     var _camPos = new THREE.Vector3();
+    var _cq = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 
     function setup() {
       mindarThree = new MindARThree({
@@ -231,6 +275,14 @@
       anchor.group.add(backdrop);
       anchor.group.add(treeGroup);
 
+      // scritta di luci "Buon Natale / Andrea": billboard (sempre verso la
+      // fotocamera) alla base dell'albero, in dissolvenza dopo la formazione.
+      if (CONFIG.showLabel) {
+        plaque = createPlaque();
+        plaque.position.set(CONFIG.labX, CONFIG.labY, CONFIG.labZ);
+        anchor.group.add(plaque);
+      }
+
       if (DEBUG) {
         var box = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25),
           new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true }));
@@ -268,6 +320,16 @@
       var formed = Math.min(1, elapsed / CONFIG.riseDuration);
       spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
       spinner.rotation.y = elapsed * CONFIG.autoSpin;
+
+      // scritta: sempre rivolta alla fotocamera (billboard) + dissolvenza
+      if (plaque) {
+        camera.getWorldQuaternion(_cq);
+        anchor.group.getWorldQuaternion(_pq); _pq.invert();
+        plaque.quaternion.copy(_pq).multiply(_cq);
+        var tp = (elapsed - CONFIG.riseDuration * 0.85) / 1.5; tp = Math.max(0, Math.min(1, tp));
+        plaque.material.opacity = tp * tp * (3 - 2 * tp);
+        plaque.visible = plaque.material.opacity > 0.001;
+      }
     }
 
     async function start() {
