@@ -79,8 +79,9 @@
       labZ: num('labz', 0.05),       // IN BASSO, alla base (Z = altezza albero)
       labArc: num('arc', 6500),      // curvatura: grande = quasi dritta
       labBack: Q.get('labback') === '1',  // gira la scritta se è rivolta dall'altra parte
+      labTilt: num('tilt', 15),      // gradi: inclina la faccia verso l'alto (verso chi inquadra dall'alto)
       labLayers: num('lay', 9),      // strati impilati = spessore 3D
-      labDepth: num('dep', 0.16),    // profondità della scritta (locale)
+      labDepth: num('dep', 0.08),    // profondità della scritta (locale) — dimezzata
       labAlpha: num('lalpha', 0.2),  // opacità per strato
       showLabel: Q.get('label') !== '0'
     };
@@ -196,9 +197,11 @@
         group._layers.push(mat);
       }
       group.scale.setScalar(CONFIG.labScale / 2.0);
-      // IN PIEDI: ruota così sta verticale alla base (legata al biglietto,
-      // non billboard). labBack la gira se è rivolta dall'altra parte.
-      group.rotation.x = CONFIG.labBack ? -Math.PI / 2 : Math.PI / 2;
+      // IN PIEDI alla base, ma INCLINATA ~15° verso l'alto: col marcatore
+      // il biglietto si vede sempre di sbieco dall'alto, quindi inclinando la
+      // faccia verso l'alto resta leggibile. labBack la gira se è al contrario.
+      var tilt = (CONFIG.labTilt || 0) * Math.PI / 180;
+      group.rotation.x = CONFIG.labBack ? (-Math.PI / 2 + tilt) : (Math.PI / 2 - tilt);
       group.renderOrder = 5;
       return group;
     }
