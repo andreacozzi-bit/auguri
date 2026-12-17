@@ -101,14 +101,14 @@ window.TreeModel = {
     // che si spandono nell'aria. Grande e molto luminosa.
     var star = params.star != null ? params.star : 1;
     var starN = 240;
-    var starCY = height + baseRadius * 0.26;
-    var core = baseRadius * 0.15 * (0.85 + star * 0.4); // raggio del nucleo (ampio: luci distinte)
+    var starCY = height + baseRadius * 0.24;
+    var core = baseRadius * 0.115 * (0.85 + star * 0.4); // raggio del nucleo (più concentrato)
     // schiacciamenti casuali per renderla ASIMMETRICA (non una palla perfetta)
-    var ax = 0.75 + Math.random() * 0.6, ay = 1.0 + Math.random() * 0.5, az = 0.75 + Math.random() * 0.6;
+    var ax = 0.8 + Math.random() * 0.5, ay = 1.0 + Math.random() * 0.45, az = 0.8 + Math.random() * 0.5;
     for (var k = 0; k < starN; k++) {
-      // ~50% "spruzzi" che si spandono fuori dal nucleo, il resto nel nucleo
-      var spray = Math.random() < 0.5;
-      var rad = spray ? core * (1.0 + Math.random() * Math.random() * 3.4)
+      // pochi "spruzzi" vicini (concentrata, non espansa), il resto nel nucleo
+      var spray = Math.random() < 0.28;
+      var rad = spray ? core * (1.0 + Math.random() * Math.random() * 2.0)
                       : core * Math.cbrt(Math.random());
       var su = Math.random() * Math.PI * 2;
       var sv = Math.acos(2 * Math.random() - 1);
@@ -116,9 +116,12 @@ window.TreeModel = {
       var sx = 0 + rad * ss * Math.cos(su) * ax;
       var sy = starCY + rad * Math.cos(sv) * ay;
       var sz = 0 + rad * ss * Math.sin(su) * az;
-      // colore bianco-oro (metà bianco caldo, metà oro) — meno saturo al centro
-      var sw = Math.random() < 0.5;
-      var sr = 1.0, sg = sw ? 0.95 : 0.84, sb = sw ? 0.80 : 0.48;
+      // colore: bianco caldo + ALCUNE luci DORATE dentro (anche oro profondo)
+      var croll = Math.random();
+      var sr = 1.0, sg, sb;
+      if (croll < 0.45) { sg = 0.95; sb = 0.80; }       // bianco caldo
+      else if (croll < 0.74) { sg = 0.80; sb = 0.42; }  // oro
+      else { sg = 0.66; sb = 0.26; }                    // oro profondo (dentro)
       var ssize = spray ? (0.45 + Math.random() * 0.7) : (0.6 + Math.random() * 0.9);
       var sbr = spray ? (0.8 + Math.random() * 0.6) : (1.1 + Math.random() * 0.8);
       pts.push({ x: sx, y: sy, z: sz, size: ssize, r: sr, g: sg, b: sb, bright: sbr });
