@@ -75,8 +75,10 @@
       scale: num('s', 0.9),          // ridimensiona tutto l'albero
       labScale: num('lab', 0.95),    // larghezza scritta "Buon Natale / Andrea" (grande)
       labX: num('labx', 0),
-      labY: num('laby', -0.12),      // più in basso, verso la base dell'albero
-      labZ: num('labz', 0.01),       // quasi nel piano del biglietto (legata, non sospesa)
+      labY: num('laby', -0.10),      // posizione sul biglietto (verso il davanti)
+      labZ: num('labz', 0.19),       // altezza da terra: in piedi alla base
+      labArc: num('arc', 6500),      // curvatura: grande = quasi dritta
+      labBack: Q.get('labback') === '1',  // gira la scritta se è rivolta dall'altra parte
       showLabel: Q.get('label') !== '0'
     };
 
@@ -167,10 +169,10 @@
       var c = document.createElement('canvas'); c.width = W; c.height = H;
       var g = c.getContext('2d');
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 30;
-      drawArcText(g, 'Buon Natale', W / 2, H * 0.40, 1200,
+      drawArcText(g, 'Buon Natale', W / 2, H * 0.40, CONFIG.labArc,
         '600 116px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
         '#fffaf0', 'rgba(255,241,214,0.95)');
-      drawArcText(g, 'Andrea', W / 2, H * 0.70, 1200,
+      drawArcText(g, 'Andrea', W / 2, H * 0.70, CONFIG.labArc,
         '600 122px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
         '#ffce5a', 'rgba(255,196,84,0.95)');
       var tex = new THREE.CanvasTexture(c);
@@ -179,6 +181,9 @@
       var geo = new THREE.PlaneGeometry(2.0, 2.0 * H / W);
       var m = new THREE.Mesh(geo, mat);
       m.scale.setScalar(CONFIG.labScale / 2.0);
+      // IN PIEDI: ruota il piano così sta verticale alla base (legato al
+      // biglietto, non billboard). labBack la gira se è rivolta dall'altra parte.
+      m.rotation.x = CONFIG.labBack ? -Math.PI / 2 : Math.PI / 2;
       m.renderOrder = 5;
       return m;
     }
