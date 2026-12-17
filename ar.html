@@ -73,12 +73,15 @@
       floatSpeed: 0.75,
       autoSpin: num('rot', 0.15),
       scale: num('s', 0.9),          // ridimensiona tutto l'albero
-      labScale: num('lab', 0.95),    // larghezza scritta "Buon Natale / Andrea" (grande)
+      labScale: num('lab', 0.9),     // larghezza scritta "Buon Natale / Andrea"
       labX: num('labx', 0),
-      labY: num('laby', -0.10),      // posizione sul biglietto (verso il davanti)
-      labZ: num('labz', 0.19),       // altezza da terra: in piedi alla base
+      labY: num('laby', -0.22),      // IN AVANTI verso la camera (davanti all'albero)
+      labZ: num('labz', 0.05),       // IN BASSO, alla base (Z = altezza albero)
       labArc: num('arc', 6500),      // curvatura: grande = quasi dritta
       labBack: Q.get('labback') === '1',  // gira la scritta se è rivolta dall'altra parte
+      labLayers: num('lay', 9),      // strati impilati = spessore 3D
+      labDepth: num('dep', 0.16),    // profondità della scritta (locale)
+      labAlpha: num('lalpha', 0.2),  // opacità per strato
       showLabel: Q.get('label') !== '0'
     };
 
@@ -176,16 +179,28 @@
         '600 122px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
         '#ffce5a', 'rgba(255,196,84,0.95)');
       var tex = new THREE.CanvasTexture(c);
-      var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0,
-        depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
       var geo = new THREE.PlaneGeometry(2.0, 2.0 * H / W);
-      var m = new THREE.Mesh(geo, mat);
-      m.scale.setScalar(CONFIG.labScale / 2.0);
-      // IN PIEDI: ruota il piano così sta verticale alla base (legato al
-      // biglietto, non billboard). labBack la gira se è rivolta dall'altra parte.
-      m.rotation.x = CONFIG.labBack ? -Math.PI / 2 : Math.PI / 2;
-      m.renderOrder = 5;
-      return m;
+
+      // SCRITTA SOLIDA: più copie del testo impilate in profondità (lungo la
+      // normale) -> spessore 3D. In additive diventano un blocco di luce.
+      var group = new THREE.Group();
+      group._layers = [];
+      var L = Math.max(1, Math.round(CONFIG.labLayers));
+      for (var li = 0; li < L; li++) {
+        var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0,
+          depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+        var m = new THREE.Mesh(geo, mat);
+        var f = L === 1 ? 0 : (li / (L - 1) - 0.5); // -0.5..0.5
+        m.position.z = f * CONFIG.labDepth;          // spessore lungo la normale
+        group.add(m);
+        group._layers.push(mat);
+      }
+      group.scale.setScalar(CONFIG.labScale / 2.0);
+      // IN PIEDI: ruota così sta verticale alla base (legata al biglietto,
+      // non billboard). labBack la gira se è rivolta dall'altra parte.
+      group.rotation.x = CONFIG.labBack ? -Math.PI / 2 : Math.PI / 2;
+      group.renderOrder = 5;
+      return group;
     }
 
     function easeOutCubic(x){ return 1 - Math.pow(1 - x, 3); }
@@ -330,8 +345,9 @@
       // dell'albero; solo dissolvenza dopo la formazione.
       if (plaque) {
         var tp = (elapsed - CONFIG.riseDuration * 0.85) / 1.5; tp = Math.max(0, Math.min(1, tp));
-        plaque.material.opacity = tp * tp * (3 - 2 * tp);
-        plaque.visible = plaque.material.opacity > 0.001;
+        var po = tp * tp * (3 - 2 * tp);
+        for (var li = 0; li < plaque._layers.length; li++) plaque._layers[li].opacity = po * CONFIG.labAlpha;
+        plaque.visible = po > 0.001;
       }
     }
 
