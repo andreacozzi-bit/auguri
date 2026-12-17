@@ -30,7 +30,7 @@
     #status { position: fixed; left: 0; right: 0; top: 12px; z-index: 25; text-align: center;
       font-size: 13px; color: #bfe9ff; text-shadow: 0 0 6px #000; pointer-events: none; }
   </style>
-  <script src="tree-model.js?v=11"></script>
+  <script src="tree-model.js?v=12"></script>
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.module.js",
@@ -55,18 +55,18 @@
     var num = function (k, d) { var v = parseFloat(Q.get(k)); return isFinite(v) ? v : d; };
 
     var CONFIG = {
-      lights: num('n', 210),
-      height: num('h', 0.85),       // altezza albero (unità = larghezza biglietto)
+      lights: num('n', 700),        // tante scintille fini -> nastro continuo
+      height: num('h', 0.95),       // altezza albero (unità = larghezza biglietto)
       baseRadius: num('r', 0.30),
-      wraps: num('wraps', 9),
+      wraps: num('wraps', 4.5),     // giri della spirale (nastro)
       star: num('star', 0.9),
       colored: num('col', 0.3),
       riseDuration: num('rise', 3.2),
       travel: num('travel', 1.3),
       spiralSpin: num('spin', 3.0),
       glowSize: num('glow', 7),      // (non più usato)
-      pointSize: num('ps', 22),      // scala luci in PIXEL (da tarare)
-      bright: num('bri', 1.15),      // luminosità base (più basso = meno "bianco bruciato")
+      pointSize: num('ps', 11),      // scintille FINI in PIXEL (da tarare)
+      bright: num('bri', 1.1),       // luminosità base (più basso = meno "bianco bruciato")
       twinkleSpeed: 2.2,
       twinkleAmount: 0.9,
       floatAmp: num('float', 0.03),
@@ -132,9 +132,10 @@
       '  vec2 pc = gl_PointCoord - vec2(0.5);',
       '  float d = length(pc);',
       '  if (d > 0.5) discard;',
-      '  float core = smoothstep(0.17, 0.0, d);',     // nucleo bianco pieno
-      '  float body = smoothstep(0.5, 0.05, d);',     // corpo colorato stretto (poco alone)
-      '  vec3 col = vColor * body + vec3(1.0) * core;',
+      '  float g = smoothstep(0.5, 0.0, d);',          // glow morbido (scintilla dorata)
+      '  g = pow(g, 1.5);',                             // nucleo un po\' più stretto
+      '  vec3 col = vColor * g;',                       // colore = oro, nessuna pallina
+      '  col += vec3(1.0, 0.95, 0.80) * pow(g, 8.0) * 0.6;', // puntino caldo solo al centro delle più brillanti
       '  gl_FragColor = vec4(col, 1.0) * vAlpha;',
       '}'
     ].join('\n');
