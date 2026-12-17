@@ -55,10 +55,10 @@
     var num = function (k, d) { var v = parseFloat(Q.get(k)); return isFinite(v) ? v : d; };
 
     var CONFIG = {
-      lights: num('n', 1400),       // tante scintille fini -> tubo di luci pieno
-      height: num('h', 0.95),       // altezza albero (unità = larghezza biglietto)
-      baseRadius: num('r', 0.30),
-      wraps: num('wraps', 4.5),     // giri della spirale (nastro)
+      lights: num('n', 2500),       // tante scintille fini -> nastro pieno e continuo
+      height: num('h', 1.05),       // altezza albero (unità = larghezza biglietto)
+      baseRadius: num('r', 0.26),
+      wraps: num('wraps', 7),       // giri della spirale (più giri = cono più pieno)
       star: num('star', 0.9),
       colored: num('col', 0.3),
       riseDuration: num('rise', 3.2),
