@@ -73,10 +73,10 @@
       floatSpeed: 0.75,
       autoSpin: num('rot', 0.15),
       scale: num('s', 0.9),          // ridimensiona tutto l'albero
-      labScale: num('lab', 0.58),    // larghezza scritta "Buon Natale / Andrea"
+      labScale: num('lab', 0.95),    // larghezza scritta "Buon Natale / Andrea" (grande)
       labX: num('labx', 0),
-      labY: num('laby', 0.0),
-      labZ: num('labz', 0.06),       // quanto sporge dal biglietto
+      labY: num('laby', -0.12),      // più in basso, verso la base dell'albero
+      labZ: num('labz', 0.01),       // quasi nel piano del biglietto (legata, non sospesa)
       showLabel: Q.get('label') !== '0'
     };
 
@@ -321,11 +321,9 @@
       spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
       spinner.rotation.y = elapsed * CONFIG.autoSpin;
 
-      // scritta: sempre rivolta alla fotocamera (billboard) + dissolvenza
+      // scritta: LEGATA al biglietto (niente billboard), stessa prospettiva
+      // dell'albero; solo dissolvenza dopo la formazione.
       if (plaque) {
-        camera.getWorldQuaternion(_cq);
-        anchor.group.getWorldQuaternion(_pq); _pq.invert();
-        plaque.quaternion.copy(_pq).multiply(_cq);
         var tp = (elapsed - CONFIG.riseDuration * 0.85) / 1.5; tp = Math.max(0, Math.min(1, tp));
         plaque.material.opacity = tp * tp * (3 - 2 * tp);
         plaque.visible = plaque.material.opacity > 0.001;
