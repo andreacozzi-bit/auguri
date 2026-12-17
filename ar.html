@@ -30,7 +30,7 @@
     #status { position: fixed; left: 0; right: 0; top: 12px; z-index: 25; text-align: center;
       font-size: 13px; color: #bfe9ff; text-shadow: 0 0 6px #000; pointer-events: none; }
   </style>
-  <script src="tree-model.js?v=13"></script>
+  <script src="tree-model.js?v=14"></script>
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.module.js",
@@ -55,7 +55,7 @@
     var num = function (k, d) { var v = parseFloat(Q.get(k)); return isFinite(v) ? v : d; };
 
     var CONFIG = {
-      lights: num('n', 1100),       // tante scintille fini -> nastro fitto e continuo
+      lights: num('n', 1400),       // tante scintille fini -> tubo di luci pieno
       height: num('h', 0.95),       // altezza albero (unità = larghezza biglietto)
       baseRadius: num('r', 0.30),
       wraps: num('wraps', 4.5),     // giri della spirale (nastro)
@@ -72,7 +72,7 @@
       floatAmp: num('float', 0.03),
       floatSpeed: 0.75,
       autoSpin: num('rot', 0.15),
-      scale: num('s', 1.1)           // ridimensiona tutto l'albero
+      scale: num('s', 0.9)           // ridimensiona tutto l'albero
     };
 
     var DEBUG = (Q.get('debug') === '1');   // riquadro verde + stato (debug=1 per riattivarli)
