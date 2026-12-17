@@ -46,7 +46,7 @@ window.TreeModel = {
       // Polvere attorno al nastro: scostamento in raggio, angolo e
       // altezza, piccolo e "a campana" così resta un filo luminoso
       // definito con un alone di scintille.
-      var band = 0.05 + 0.22 * radiusMax;      // spessore del nastro (più ampio in basso)
+      var band = 0.06 + 0.30 * radiusMax;      // spessore del nastro (più ampio in basso)
       var rad = radiusMax + bell() * band;
       if (rad < 0) rad = -rad * 0.3;
       var a2 = angle + bell() * 0.14;
