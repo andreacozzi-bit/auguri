@@ -80,9 +80,9 @@
       labArc: num('arc', 6500),      // curvatura: grande = quasi dritta
       labBack: Q.get('labback') === '1',  // gira la scritta se è rivolta dall'altra parte
       labTilt: num('tilt', 15),      // gradi: inclina la faccia verso l'alto (verso chi inquadra dall'alto)
-      labLayers: num('lay', 9),      // strati impilati = spessore 3D
-      labDepth: num('dep', 0.08),    // profondità della scritta (locale) — dimezzata
-      labAlpha: num('lalpha', 0.2),  // opacità per strato
+      labLayers: num('lay', 7),      // strati impilati = spessore 3D
+      labDepth: num('dep', 0.08),    // profondità della scritta (locale)
+      labAlpha: num('lalpha', 0.085), // opacità per strato (bassa: non brucia)
       showLabel: Q.get('label') !== '0'
     };
 
@@ -154,7 +154,7 @@
     // ---- scritta di luci "Buon Natale / Andrea" (ad arco, come base dell'albero) ----
     function drawArcText(g, text, cx, cy, radius, font, fill, shadow) {
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = shadow; g.shadowBlur = 30; g.fillStyle = fill;
+      g.shadowColor = shadow; g.shadowBlur = 10; g.fillStyle = fill;
       var widths = [], total = 0, i;
       for (i = 0; i < text.length; i++) { var w = g.measureText(text[i]).width; widths.push(w); total += w; }
       var a = -(total / radius) / 2;
@@ -163,7 +163,7 @@
         var x = cx + radius * Math.sin(ca);
         var y = cy + radius * Math.cos(ca) - radius;
         g.save(); g.translate(x, y); g.rotate(-ca);
-        for (var p = 0; p < 3; p++) g.fillText(text[i], 0, 0);
+        g.fillText(text[i], 0, 0);
         g.restore();
         a += widths[i] / radius;
       }
