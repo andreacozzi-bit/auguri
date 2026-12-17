@@ -35,16 +35,20 @@ window.TreeModel = {
       var y = t * height;
 
       // Cono: largo in basso, stretto in cima
-      var radius = baseRadius * (1 - t);
+      var radiusMax = baseRadius * (1 - t);
 
-      // Elica che avvolge il cono (il "filo" di luci attorno all'albero)
-      var angle = t * wraps * Math.PI * 2;
+      // VOLUME invece di un filo: ogni luce ha un angolo CASUALE attorno
+      // all'asse, non una spirale continua. E un raggio variabile dentro
+      // uno "guscio" conico (dal ~55% al 100% del raggio) così l'albero
+      // ha spessore e sembra addobbato, non un filo spinato a spirale.
+      var angle = Math.random() * Math.PI * 2;
+      var frac = 0.55 + 0.45 * Math.sqrt(Math.random()); // spinto verso l'esterno
+      var radius = radiusMax * frac;
 
-      // Un po' di disordine, così non sembra un disegno perfetto
-      var jr = radius * (0.88 + Math.random() * 0.24);
-      var jitterY = (Math.random() - 0.5) * (height / count) * 2.0;
-      var x = Math.cos(angle) * jr + (Math.random() - 0.5) * 0.03;
-      var z = Math.sin(angle) * jr + (Math.random() - 0.5) * 0.03;
+      // Un po' di disordine verticale, così non sembra un disegno perfetto
+      var jitterY = (Math.random() - 0.5) * (height / count) * 2.2;
+      var x = Math.cos(angle) * radius + (Math.random() - 0.5) * 0.03;
+      var z = Math.sin(angle) * radius + (Math.random() - 0.5) * 0.03;
 
       // Colore: in prevalenza bianco caldo, con qualche luce oro o argento.
       var colored = params.colored != null ? params.colored : 0.3;
@@ -69,9 +73,12 @@ window.TreeModel = {
       // In cima il cono si stringe e le luci si infittiscono: sommandosi
       // "sparano" troppo. Qui le smorzo in base a quanto sono vicine all'asse,
       // così base e cima si leggono con la stessa luminosità.
-      var rr = baseRadius > 0 ? radius / baseRadius : (1 - t); // 1 = base, 0 = cima
+      var rr = 1 - t; // 1 = base, 0 = cima
       var densityComp = 0.5 + 0.5 * rr; // ~1 alla base, ~0.5 in cima
-      var size = (0.6 + Math.random() * 0.5) * (0.78 + 0.22 * rr);
+      // VOLUME alle luci: grandi alla base, piccole in punta.
+      // La parte legata a (rr) crea il gradiente; il fattore casuale
+      // mantiene qualche luce più grande e qualcuna più piccola.
+      var size = (0.45 + 0.95 * rr) * (0.8 + Math.random() * 0.5);
       var bright = (0.7 + Math.random() * 0.3) * densityComp;
 
       pts.push({ x: x, y: y + jitterY, z: z, size: size, r: r, g: g, b: b, bright: bright });
