@@ -97,14 +97,15 @@ window.TreeModel = {
     }
 
     // STELLA in cima: regolabile dal cursore "Stella (cima)".
+    // MOLTO più luminosa: più grande e brillante delle altre luci.
     var star = params.star != null ? params.star : 1;
     pts.push({
       x: 0,
       y: height + baseRadius * 0.14,
       z: 0,
-      size: 1.4 + star * 0.9,
-      r: 1.0, g: 0.95, b: 0.72,
-      bright: 0.7 + star * 0.8
+      size: 2.8 + star * 1.6,
+      r: 1.0, g: 0.97, b: 0.80,
+      bright: 2.6 + star * 2.2
     });
 
     return pts;
