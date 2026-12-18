@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Albero di luci — AR (senza marcatore)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6f1e6;
+      -webkit-tap-highlight-color: transparent; touch-action: none; }
+
+    video#cam { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      object-fit: cover; z-index: 1; background: #000; }
+    canvas.gl { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 2; }
+
+    /* schermata d'avvio (serve il tocco per aprire fotocamera + sensori) */
+    #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 22px; background: #000; }
+    #go {
+      width: 120px; height: 120px; border-radius: 50%; border: none; cursor: pointer;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff7dd 13%, #ffe7ac 29%,
+        rgba(255,206,122,.5) 47%, rgba(255,188,108,.17) 66%, rgba(255,178,98,0) 80%);
+      animation: breathe 3s ease-in-out infinite; }
+    @keyframes breathe { 0%,100%{transform:scale(.94);filter:brightness(.96)} 50%{transform:scale(1.06);filter:brightness(1.16)} }
+    #start .sub { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #ffce5a;
+      text-shadow: 0 0 14px rgba(255,200,90,.45); }
+
+    #hint { position: fixed; left: 0; right: 0; bottom: 34px; z-index: 20; text-align: center;
+      font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffce5a;
+      text-shadow: 0 0 14px rgba(255,200,90,.5); pointer-events: none; }
+    #err { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 40; color: #ffb4b4;
+      font-size: 13px; text-align: center; display: none; }
+  </style>
+  <script src="tree-model.js?v=22"></script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <video id="cam" playsinline webkit-playsinline autoplay muted></video>
+  <div id="start">
+    <button id="go" aria-label="Avvia"></button>
+    <div class="sub">premi per iniziare</div>
+  </div>
+  <div id="hint">pizzica per ingrandire · trascina per spostare</div>
+  <div id="err"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    var Q = new URLSearchParams(location.search);
+    var num = function (k, d) { var v = parseFloat(Q.get(k)); return isFinite(v) ? v : d; };
+
+    var CONFIG = {
+      lights: num('n', 3600),
+      height: num('h', 0.75),
+      baseRadius: num('r', 0.26),
+      wraps: num('wraps', 7),
+      star: num('star', 0.9),
+      colored: num('col', 0.3),
+      riseDuration: num('rise', 3.2),
+      travel: num('travel', 1.3),
+      spiralSpin: num('spin', 3.0),
+      pointSize: num('ps', 13),
+      bright: num('bri', 1.1),
+      twinkleSpeed: 2.2,
+      twinkleAmount: 0.9,
+      floatAmp: num('float', 0.03),
+      floatSpeed: 0.75,
+      autoSpin: num('rot', 0.15),
+      scale: num('s', 1.0),         // scala iniziale (pizzica per cambiarla)
+      dist: num('dist', 1.6),       // distanza iniziale davanti alla camera (metri)
+      drop: num('drop', 0.55),      // quanto sotto l'orizzonte parte la base
+      // scritta
+      labScale: num('lab', 0.9),
+      labArc: num('arc', 6500),
+      labLayers: num('lay', 7),
+      labDepth: num('dep', 0.08),
+      labAlpha: num('lalpha', 0.085),
+      showLabel: Q.get('label') !== '0'
+    };
+
+    var err = document.getElementById('err');
+    function showErr(m) { err.style.display = 'block'; err.textContent = m; }
+
+    // ---------- shader scintille (identico all'AR con marcatore) ----------
+    var VERT = [
+      'attribute float aSize;', 'attribute float aPhase;', 'attribute float aAlpha;',
+      'attribute float aSpeed;', 'attribute vec3 aColor;',
+      'uniform float uTime;', 'uniform float uTwSpeed;', 'uniform float uTwAmt;', 'uniform float uSize;',
+      'varying vec3 vColor;', 'varying float vAlpha;',
+      'void main() {',
+      '  float spd = aSpeed * uTwSpeed;',
+      '  float w = 0.5 + 0.5 * sin(uTime * spd + aPhase);',
+      '  float spark = pow(w, 5.0);',
+      '  float lvl = 0.3 + 0.7 * w;',
+      '  float bri = lvl * (1.0 + uTwAmt * 0.9 * spark);',
+      '  float szf = 0.9 + 0.25 * w;',
+      '  vColor = aColor * bri; vAlpha = aAlpha;',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+      '  float sz = uSize * aSize * szf;',
+      '  gl_PointSize = clamp(sz, 2.0, 160.0);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n');
+    var FRAG = [
+      'varying vec3 vColor;', 'varying float vAlpha;',
+      'void main() {',
+      '  vec2 pc = gl_PointCoord - vec2(0.5);',
+      '  float d = length(pc);',
+      '  if (d > 0.5) discard;',
+      '  float g = smoothstep(0.5, 0.0, d);',
+      '  g = pow(g, 1.5);',
+      '  vec3 col = vColor * g;',
+      '  col += vec3(1.0, 0.95, 0.80) * pow(g, 8.0) * 0.6;',
+      '  gl_FragColor = vec4(col, 1.0) * vAlpha;',
+      '}'
+    ].join('\n');
+
+    function makeDarkTexture() {
+      var c = document.createElement('canvas'); c.width = c.height = 256;
+      var g = c.getContext('2d');
+      var grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grd.addColorStop(0.0, 'rgba(1,2,6,0.9)');
+      grd.addColorStop(0.35, 'rgba(1,2,6,0.8)');
+      grd.addColorStop(0.62, 'rgba(1,2,6,0.48)');
+      grd.addColorStop(0.85, 'rgba(1,2,6,0.14)');
+      grd.addColorStop(1.0, 'rgba(1,2,6,0.0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function drawArcText(g, text, cx, cy, radius, font, fill, shadow) {
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = shadow; g.shadowBlur = 10; g.fillStyle = fill;
+      var widths = [], total = 0, i;
+      for (i = 0; i < text.length; i++) { var w = g.measureText(text[i]).width; widths.push(w); total += w; }
+      var a = -(total / radius) / 2;
+      for (i = 0; i < text.length; i++) {
+        var ca = a + (widths[i] / 2) / radius;
+        var x = cx + radius * Math.sin(ca);
+        var y = cy + radius * Math.cos(ca) - radius;
+        g.save(); g.translate(x, y); g.rotate(-ca);
+        g.fillText(text[i], 0, 0);
+        g.restore();
+        a += widths[i] / radius;
+      }
+    }
+    function createPlaque() {
+      var W = 1024, H = 448;
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      var g = c.getContext('2d');
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 30;
+      drawArcText(g, 'Buon Natale', W / 2, H * 0.40, CONFIG.labArc,
+        '600 116px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
+        '#fffaf0', 'rgba(255,241,214,0.95)');
+      drawArcText(g, 'Andrea', W / 2, H * 0.70, CONFIG.labArc,
+        '600 122px "Segoe Script","Brush Script MT","Snell Roundhand",cursive',
+        '#ffce5a', 'rgba(255,196,84,0.95)');
+      var tex = new THREE.CanvasTexture(c);
+      var geo = new THREE.PlaneGeometry(2.0, 2.0 * H / W);
+      var group = new THREE.Group();
+      group._layers = [];
+      var L = Math.max(1, Math.round(CONFIG.labLayers));
+      for (var li = 0; li < L; li++) {
+        var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0,
+          depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+        var m = new THREE.Mesh(geo, mat);
+        var f = L === 1 ? 0 : (li / (L - 1) - 0.5);
+        m.position.z = f * CONFIG.labDepth;
+        group.add(m);
+        group._layers.push(mat);
+      }
+      group.scale.setScalar(CONFIG.labScale / 2.0);
+      group.renderOrder = 5;
+      return group;   // billboard: orientato ogni frame verso la camera
+    }
+
+    function easeOutCubic(x){ return 1 - Math.pow(1 - x, 3); }
+    function lerp(a,b,t){ return a + (b - a) * t; }
+
+    // ---------- costruzione albero (Y in su: cresce verso l'alto) ----------
+    var material, geometry, points, N = 0;
+    var positions, alphas, targets = [], starts = [], delays, baseY = 0;
+
+    function buildTree() {
+      var data = window.TreeModel.buildTargets(CONFIG.lights, {
+        height: CONFIG.height, baseRadius: CONFIG.baseRadius, wraps: CONFIG.wraps,
+        star: CONFIG.star, colored: CONFIG.colored
+      });
+      N = data.length;
+      positions = new Float32Array(N * 3);
+      var colors = new Float32Array(N * 3), sizes = new Float32Array(N),
+          phases = new Float32Array(N), speeds = new Float32Array(N);
+      alphas = new Float32Array(N); delays = new Float32Array(N);
+      targets = []; starts = [];
+      var formSpan = Math.max(0.001, CONFIG.riseDuration - CONFIG.travel);
+      for (var i = 0; i < N; i++) {
+        var d = data[i];
+        var tr = Math.sqrt(d.x * d.x + d.z * d.z), ta = Math.atan2(d.z, d.x), ty = d.y;
+        targets.push({ tr: tr, ta: ta, ty: ty });
+        starts.push({ sr: 0.02, sa: ta + CONFIG.spiralSpin * Math.PI * 2, sy: 0 });
+        var BR = CONFIG.bright;
+        colors[i*3] = d.r * d.bright * BR; colors[i*3+1] = d.g * d.bright * BR; colors[i*3+2] = d.b * d.bright * BR;
+        sizes[i] = d.size * (0.75 + Math.random() * 0.6);
+        phases[i] = Math.random() * Math.PI * 2;
+        speeds[i] = 0.35 + Math.random() * 1.7;
+        alphas[i] = 0;
+        var hy = CONFIG.height > 0 ? ty / CONFIG.height : 0; hy = Math.max(0, Math.min(1, hy));
+        delays[i] = hy * formSpan;
+      }
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+      geometry.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      points = new THREE.Points(geometry, material);
+      points.frustumCulled = false;
+    }
+
+    // ---------- scena ----------
+    var renderer, scene, camera, placement, spinner, backdrop, plaque = null, startTime = 0;
+    var video = document.getElementById('cam');
+    var _camQuat = new THREE.Quaternion();
+
+    function setup() {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.domElement.className = 'gl';
+      document.body.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
+      // la camera resta nell'origine; la giriamo con il giroscopio
+
+      material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 }, uTwSpeed: { value: CONFIG.twinkleSpeed },
+          uTwAmt: { value: CONFIG.twinkleAmount }, uSize: { value: CONFIG.pointSize }
+        },
+        vertexShader: VERT, fragmentShader: FRAG,
+        transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+
+      buildTree();
+      points.renderOrder = 2;
+      spinner = new THREE.Group();
+      spinner.add(points);        // Y in su: l'albero cresce verso l'alto, senza rotazione
+
+      // alone scuro dietro l'albero (billboard) per staccare le luci dallo sfondo chiaro
+      backdrop = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.6, 1.6),
+        new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true,
+          depthWrite: false, depthTest: false, side: THREE.DoubleSide })
+      );
+      backdrop.position.y = CONFIG.height * 0.45;
+      backdrop.renderOrder = 0;
+      backdrop.frustumCulled = false;
+
+      // gruppo "ancora nel mondo": lo posizioniamo davanti alla camera,
+      // la base poggia virtualmente sul piano (y negativo).
+      placement = new THREE.Group();
+      placement.position.set(0, -CONFIG.drop, -CONFIG.dist);
+      placement.scale.setScalar(CONFIG.scale);
+      placement.add(backdrop);
+      placement.add(spinner);
+
+      if (CONFIG.showLabel) {
+        plaque = createPlaque();
+        plaque.position.set(0, 0.05, 0.0);
+        placement.add(plaque);
+      }
+      scene.add(placement);
+
+      window.addEventListener('resize', onResize);
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // ---------- giroscopio: world-lock (niente marcatore, niente jitter) ----------
+    var orient = { alpha: null, beta: 0, gamma: 0 };
+    var screenAngle = 0;
+    var yawFix = null;                       // azzera l'azimut iniziale: l'albero parte davanti
+    var zee = new THREE.Vector3(0, 0, 1);
+    var q0 = new THREE.Quaternion();
+    var q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // -90° su X
+    var euler = new THREE.Euler();
+    var _fwd = new THREE.Vector3();
+
+    function deviceQuat(out) {
+      var a = THREE.MathUtils.degToRad(orient.alpha || 0);
+      var b = THREE.MathUtils.degToRad(orient.beta || 0);
+      var g = THREE.MathUtils.degToRad(orient.gamma || 0);
+      var o = THREE.MathUtils.degToRad(screenAngle || 0);
+      euler.set(b, a, -g, 'YXZ');
+      out.setFromEuler(euler);
+      out.multiply(q1);
+      out.multiply(q0.setFromAxisAngle(zee, -o));
+      return out;
+    }
+
+    function updateCamera() {
+      if (orient.alpha === null) return;     // nessun sensore ancora
+      deviceQuat(_camQuat);
+      if (!yawFix) {
+        _fwd.set(0, 0, -1).applyQuaternion(_camQuat);
+        var yaw = Math.atan2(_fwd.x, -_fwd.z);         // direzione iniziale
+        yawFix = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+      }
+      camera.quaternion.copy(yawFix).multiply(_camQuat);  // ruota con il telefono, l'alto resta in alto
+    }
+
+    function onOrient(e) {
+      if (e.alpha === null && e.beta === null) return;
+      orient.alpha = e.alpha; orient.beta = e.beta; orient.gamma = e.gamma;
+    }
+    function readScreenAngle() {
+      screenAngle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    }
+
+    // ---------- tocco: pizzica = scala, trascina = sposta ----------
+    var touchStart = null;
+    function bindTouch() {
+      var el = renderer.domElement;
+      el.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) {
+          var dx = e.touches[0].clientX - e.touches[1].clientX;
+          var dy = e.touches[0].clientY - e.touches[1].clientY;
+          touchStart = { mode: 'pinch', dist: Math.hypot(dx, dy), scale: placement.scale.x };
+        } else if (e.touches.length === 1) {
+          touchStart = { mode: 'drag', x: e.touches[0].clientX, y: e.touches[0].clientY,
+            px: placement.position.x, pz: placement.position.z };
+        }
+      }, { passive: true });
+      el.addEventListener('touchmove', function (e) {
+        if (!touchStart) return;
+        if (touchStart.mode === 'pinch' && e.touches.length === 2) {
+          var dx = e.touches[0].clientX - e.touches[1].clientX;
+          var dy = e.touches[0].clientY - e.touches[1].clientY;
+          var d = Math.hypot(dx, dy);
+          var s = Math.max(0.25, Math.min(5, touchStart.scale * d / touchStart.dist));
+          placement.scale.setScalar(s);
+        } else if (touchStart.mode === 'drag' && e.touches.length === 1) {
+          var mx = (e.touches[0].clientX - touchStart.x) / window.innerWidth;
+          var my = (e.touches[0].clientY - touchStart.y) / window.innerHeight;
+          placement.position.x = Math.max(-3, Math.min(3, touchStart.px + mx * 4));
+          placement.position.z = Math.max(-6, Math.min(-0.5, touchStart.pz + my * 4)); // giù = più vicino
+        }
+      }, { passive: true });
+      el.addEventListener('touchend', function (e) {
+        if (e.touches.length === 0) touchStart = null;
+      }, { passive: true });
+      // doppio tocco = rivedi la formazione
+      var lastTap = 0;
+      el.addEventListener('touchend', function () {
+        var now = Date.now();
+        if (now - lastTap < 300) startTime = performance.now();
+        lastTap = now;
+      }, { passive: true });
+    }
+
+    function update() {
+      updateCamera();
+      var elapsed = (performance.now() - startTime) / 1000;
+      for (var i = 0; i < N; i++) {
+        var p = (elapsed - delays[i]) / CONFIG.travel; p = Math.max(0, Math.min(1, p));
+        var e = easeOutCubic(p), tg = targets[i], st = starts[i];
+        var radius = lerp(st.sr, tg.tr, e), angle = lerp(st.sa, tg.ta, e), y = lerp(st.sy, tg.ty, e);
+        positions[i*3] = Math.cos(angle) * radius;
+        positions[i*3+1] = y;
+        positions[i*3+2] = Math.sin(angle) * radius;
+        alphas[i] = p;
+      }
+      geometry.getAttribute('position').needsUpdate = true;
+      geometry.getAttribute('aAlpha').needsUpdate = true;
+      material.uniforms.uTime.value = elapsed;
+      var formed = Math.min(1, elapsed / CONFIG.riseDuration);
+      spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
+      spinner.rotation.y = elapsed * CONFIG.autoSpin;
+
+      // alone e scritta sempre rivolti alla camera
+      camera.getWorldQuaternion(_camQuat);
+      backdrop.quaternion.copy(_camQuat);
+      if (plaque) {
+        plaque.quaternion.copy(_camQuat);
+        var tp = (elapsed - CONFIG.riseDuration * 0.85) / 1.5; tp = Math.max(0, Math.min(1, tp));
+        var po = tp * tp * (3 - 2 * tp);
+        for (var li = 0; li < plaque._layers.length; li++) plaque._layers[li].opacity = po * CONFIG.labAlpha;
+        plaque.visible = po > 0.001;
+      }
+    }
+
+    async function start() {
+      try {
+        // 1) permesso sensori di movimento (iOS 13+: serve un gesto)
+        if (typeof DeviceOrientationEvent !== 'undefined' &&
+            typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+        }
+        readScreenAngle();
+        window.addEventListener('deviceorientation', onOrient, true);
+        window.addEventListener('orientationchange', readScreenAngle);
+
+        // 2) fotocamera
+        var stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } }, audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        // 3) scena
+        setup();
+        bindTouch();
+        startTime = performance.now();
+        renderer.setAnimationLoop(function () { update(); renderer.render(scene, camera); });
+
+        document.getElementById('start').style.display = 'none';
+
+        setTimeout(function () {
+          if (video.videoWidth === 0) showErr('La fotocamera non si attiva. Ricarica o apri in Safari.');
+        }, 2000);
+      } catch (e) {
+        showErr('Avvio: ' + (e && e.message ? e.message : e));
+      }
+    }
+    document.getElementById('go').addEventListener('click', start);
+  </script>
+</body>
+</html>
