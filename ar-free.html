@@ -272,22 +272,13 @@
       spinner = new THREE.Group();
       spinner.add(points);        // Y in su: l'albero cresce verso l'alto, senza rotazione
 
-      // alone scuro dietro l'albero (billboard) per staccare le luci dallo sfondo chiaro
-      backdrop = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.6, 1.6),
-        new THREE.MeshBasicMaterial({ map: makeDarkTexture(), transparent: true,
-          depthWrite: false, depthTest: false, side: THREE.DoubleSide })
-      );
-      backdrop.position.y = CONFIG.height * 0.45;
-      backdrop.renderOrder = 0;
-      backdrop.frustumCulled = false;
+      // (alone scuro di sfondo rimosso: luci che fluttuano nel vuoto)
 
       // gruppo "ancora nel mondo": lo posizioniamo davanti alla camera,
       // la base poggia virtualmente sul piano (y negativo).
       placement = new THREE.Group();
       placement.position.set(0, -CONFIG.drop, -CONFIG.dist);
       placement.scale.setScalar(CONFIG.scale);
-      placement.add(backdrop);
       placement.add(spinner);
 
       if (CONFIG.showLabel) {
@@ -421,9 +412,8 @@
       spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
       spinner.rotation.y = elapsed * CONFIG.autoSpin;
 
-      // alone e scritta sempre rivolti alla camera
+      // scritta sempre rivolta alla camera
       camera.getWorldQuaternion(_camQuat);
-      backdrop.quaternion.copy(_camQuat);
       if (plaque) {
         plaque.quaternion.copy(_camQuat);
         var tp = (elapsed - CONFIG.riseDuration * 0.85) / 1.5; tp = Math.max(0, Math.min(1, tp));
