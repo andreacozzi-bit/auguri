@@ -89,6 +89,7 @@
       autoSpin: num('rot', 0.15),
       scale: num('s', 1.0),         // scala iniziale (pizzica per cambiarla)
       dist: num('dist', 1.6),       // distanza iniziale davanti alla camera (metri)
+      aimY: num('aim', 0.78),       // posizione del mirino sullo schermo (0=alto, 1=basso): la base va lì
       drop: num('drop', 0.0),       // quanto sotto il punto mirato parte la base (0 = esatto)
       // scritta
       labScale: num('lab', 0.9),
@@ -382,8 +383,11 @@
       // a distanza CONFIG.dist. È un punto FISSO nel mondo: ruotando/muovendo il
       // telefono resta lì. Ripremere lo rimette dove stai inquadrando adesso.
       camera.updateMatrixWorld(true);
-      _dir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      placement.position.copy(_dir.multiplyScalar(CONFIG.dist));
+      // raggio di vista che passa per il MIRINO (in basso), non per il centro:
+      // così la base cade dove punta il mirino e l'albero sale nell'inquadratura.
+      var ndcY = 1 - 2 * CONFIG.aimY;
+      _dir.set(0, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
+      placement.position.copy(camera.position).addScaledVector(_dir, CONFIG.dist);
       placement.position.y -= CONFIG.drop;             // 0 = base esattamente sul punto mirato
       placement.scale.setScalar(curScale);
       placement.visible = true;
@@ -450,7 +454,9 @@
         });
 
         document.getElementById('start').style.display = 'none';
-        document.getElementById('reticle').style.display = 'block';
+        var ret = document.getElementById('reticle');
+        ret.style.top = (CONFIG.aimY * 100) + '%';     // mirino in basso: lì va la base
+        ret.style.display = 'block';
         var pb = document.getElementById('place');
         pb.style.display = 'block';
         pb.addEventListener('click', placeHere);
