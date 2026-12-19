@@ -216,10 +216,9 @@
     //  INTRO: parole che salgono (lente: piccole+bianche -> grandi+oro -> via)
     // ======================================================================
     var LINES = [
-      "Quest'anno ti è andata di lusso:",
-      "niente pezzo di legno.",
-      "Anzi, ringraziami:",
-      "ti ho risolto il centrotavola.",
+      "Quest'anno ti è andata di lusso!",
+      "Non solo niente pezzo di legno,",
+      "ti ho pure risolto il centrotavola.",
       "Piazzalo dove vuoi,",
       "zoomalo, restringilo.",
       "Sposti la telecamera",
@@ -245,11 +244,9 @@
       if (t < 0) { for (var j = 0; j < els.length; j++) els[j].style.opacity = 0;
         introRAF = requestAnimationFrame(introFrame); return; }
       var speed = lineGap / SPL;
-      var scroll = -lineGap * 1.3 + speed * t;
+      var scroll = -lineGap * 1.3 + speed * t;          // velocità COSTANTE fino alla fine
       var scrollCenterLast = last * lineGap;
-      if (scroll > scrollCenterLast) scroll = scrollCenterLast + (scroll - scrollCenterLast) * 2.0;
-      var scrollEndAll = scrollCenterLast + vh * 0.5 + 80;
-      var done = scroll >= scrollEndAll;
+      var orbAt = scrollCenterLast + vh * 0.35;         // l'orb compare mentre l'ultima riga sparisce in alto
       var sigma = lineGap * 0.8;
       for (var i = 0; i < els.length; i++) {
         var offset = i * lineGap - scroll;
@@ -267,7 +264,7 @@
           '0 0 ' + (3 + 5 * f).toFixed(1) + 'px rgba(255,246,220,' + (0.22 + 0.6 * f).toFixed(2) + '), ' +
           '0 0 ' + (11 + 22 * f).toFixed(0) + 'px rgba(255,212,142,' + (0.14 + 0.34 * f).toFixed(2) + ')';
       }
-      if (done && !introEnded) { introEnded = true; showOrb(); }
+      if (scroll >= orbAt && !introEnded) { introEnded = true; showOrb(); }
       introRAF = requestAnimationFrame(introFrame);
     }
 
