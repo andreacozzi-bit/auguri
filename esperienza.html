@@ -443,7 +443,6 @@
       placement.position.y -= CONFIG.drop;
       placement.scale.setScalar(curScale); placement.visible = true;
       startTime = performance.now(); placed = true;
-      document.getElementById('hint').textContent = 'inquadra un punto e ripremi per spostarlo · pizzica per ingrandire';
       document.getElementById('greeting').style.display = 'block';
     }
 
@@ -484,7 +483,6 @@
           catch (e) { showErr('Loop: ' + (e && e.message ? e.message : e)); }
         });
         var ret = document.getElementById('reticle'); ret.style.top = (CONFIG.aimY * 100) + '%'; ret.style.display = 'block';
-        document.getElementById('hint').style.display = 'block';
         var pb = document.getElementById('place'); pb.style.display = 'block'; pb.addEventListener('click', placeHere);
         setTimeout(function () { if (video.videoWidth === 0) showErr('La fotocamera non si attiva. Ricarica o apri in Safari.'); }, 2000);
       } catch (e) { showErr('Avvio AR: ' + (e && e.message ? e.message : e)); }
