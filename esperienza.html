@@ -36,20 +36,30 @@
     /* schermata iniziale: tocco per far partire musica + parole */
     #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 26px; cursor: pointer; }
-    .seed { width: 16px; height: 16px; border-radius: 50%; background: #ffd27a;
-      box-shadow: 0 0 20px 7px rgba(255,205,120,.6); animation: pulse 1.9s ease-in-out infinite; }
-    @keyframes pulse { 0%,100%{transform:scale(1);box-shadow:0 0 16px 5px rgba(255,205,120,.5)}
-      50%{transform:scale(1.5);box-shadow:0 0 32px 12px rgba(255,205,120,.85)} }
+    /* pulsante iniziale = stella brillante piccola (core + raggi a croce) */
+    .seed { position: relative; width: 16px; height: 16px; border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #fff6d8 24%, rgba(255,214,130,.6) 46%, rgba(255,200,110,0) 72%);
+      box-shadow: 0 0 22px 7px rgba(255,210,120,.55); animation: twinkle 1.9s ease-in-out infinite; }
+    .seed::before, .seed::after { content: ""; position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%,-50%); pointer-events: none; }
+    .seed::before { width: 2px; height: 54px; background: linear-gradient(to bottom, transparent, #fff 50%, transparent); }
+    .seed::after  { width: 54px; height: 2px; background: linear-gradient(to right, transparent, #fff 50%, transparent); }
+    @keyframes twinkle { 0%,100%{transform:scale(.9); filter:brightness(.95)} 50%{transform:scale(1.2); filter:brightness(1.3)} }
     #start .t { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: rgba(246,241,230,.6); }
 
     /* orb finale: luce da premere per aprire la realtà aumentata */
     #orb { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column;
       align-items: center; justify-content: center; opacity: 0; transition: opacity 1.1s ease; }
     #orb.show { display: flex; opacity: 1; }
-    #orb .light { width: 300px; height: 300px; border-radius: 50%; cursor: pointer;
+    /* orb per entrare in AR = grande stella brillante (core + lunghi raggi a croce) */
+    #orb .light { position: relative; width: 300px; height: 300px; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff8e0 6%, #ffeebf 13%, #ffe0a2 21%,
         rgba(255,208,126,.52) 31%, rgba(255,192,112,.28) 42%, rgba(255,180,102,.12) 54%, rgba(255,172,96,.04) 64%, rgba(255,168,92,0) 72%);
       animation: breathe 3s ease-in-out infinite; }
+    #orb .light::before, #orb .light::after { content: ""; position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%,-50%); pointer-events: none; filter: blur(.5px); }
+    #orb .light::before { width: 6px; height: 430px; background: linear-gradient(to bottom, transparent, rgba(255,250,235,.95) 50%, transparent); }
+    #orb .light::after  { width: 430px; height: 6px; background: linear-gradient(to right, transparent, rgba(255,250,235,.95) 50%, transparent); }
     @keyframes breathe { 0%,100%{transform:scale(.94);filter:brightness(.95)} 50%{transform:scale(1.06);filter:brightness(1.16)} }
     #orb .cap { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #ffce5a;
       text-shadow: 0 0 14px rgba(255,200,90,.45); margin-top: -22px; }
@@ -115,6 +125,15 @@
     function showErr(m) { err.style.display = 'block'; err.textContent = m; }
 
     var music = document.getElementById('music');
+    var started = false;   // true dopo il primo tocco (musica avviata)
+
+    // la musica si FERMA quando la pagina va in sottofondo / schermo in standby,
+    // e riparte quando si torna sulla pagina (iOS lascerebbe suonare in background)
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { try { music.pause(); } catch (e) {} }
+      else if (started) { music.play().catch(function () {}); }
+    });
+    window.addEventListener('pagehide', function () { try { music.pause(); } catch (e) {} });
 
     // ======================================================================
     //  CIELO STELLATO condiviso: intro (azzurro pieno) -> AR (centro trasparente)
@@ -253,6 +272,7 @@
     }
 
     function begin() {
+      started = true;
       document.getElementById('start').style.display = 'none';
       try { music.currentTime = 0; music.volume = 0.0; music.play(); } catch (e) {}
       // dissolvenza d'ingresso della musica
