@@ -12,8 +12,8 @@
 
     video#cam { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
       object-fit: cover; z-index: 1; background: #000; }
-    /* fasce scure cinematiche sopra la camera, SOTTO l'albero (l'albero ci entra) */
-    #bandTop, #bandBot { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none; display: none; }
+    /* fasce scure cinematiche (cornice) sopra la scena, sotto auguri/pulsante */
+    #bandTop, #bandBot { position: fixed; left: 0; right: 0; z-index: 4; pointer-events: none; display: none; }
     #bandTop { top: 0; height: 26vh; background: linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0) 100%); }
     #bandBot { bottom: 0; height: 30vh; background: linear-gradient(to top, #000 0%, #000 40%, rgba(0,0,0,0) 100%); }
     canvas.gl { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 3; }
@@ -275,6 +275,7 @@
 
     // ---------- scena ----------
     var renderer, scene, camera, placement, spinner, backdrop, plaque = null, startTime = 0;
+    var videoTex, bgScene, bgCam, bgMesh;   // la camera come sfondo DENTRO il WebGL (no alone nero)
     var video = document.getElementById('cam');
     var _camQuat = new THREE.Quaternion();
 
@@ -288,6 +289,17 @@
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
       // la camera resta nell'origine; la giriamo con il giroscopio
+
+      // SFONDO = video della fotocamera DENTRO il WebGL (quad a tutto schermo).
+      // Così le scintille additive si sommano all'immagine reale: niente alone nero.
+      videoTex = new THREE.VideoTexture(video);
+      videoTex.minFilter = THREE.LinearFilter; videoTex.magFilter = THREE.LinearFilter;
+      bgScene = new THREE.Scene();
+      bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2),
+        new THREE.MeshBasicMaterial({ map: videoTex, depthTest: false, depthWrite: false }));
+      bgScene.add(bgMesh);
+      renderer.autoClear = false;   // disegniamo prima lo sfondo, poi l'albero
 
       material = new THREE.ShaderMaterial({
         uniforms: {
@@ -345,6 +357,15 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // adatta il video di sfondo a "cover" (riempie lo schermo senza deformare)
+    function coverBg() {
+      if (!videoTex || !video.videoWidth) return;
+      var vA = video.videoWidth / video.videoHeight;
+      var sA = window.innerWidth / window.innerHeight;
+      if (vA > sA) { var r = sA / vA; videoTex.repeat.set(r, 1); videoTex.offset.set((1 - r) / 2, 0); }
+      else { var r2 = vA / sA; videoTex.repeat.set(1, r2); videoTex.offset.set(0, (1 - r2) / 2); }
     }
 
     // ---------- giroscopio: world-lock (niente marcatore, niente jitter) ----------
@@ -501,8 +522,13 @@
         setup();
         bindTouch();
         renderer.setAnimationLoop(function () {
-          try { update(); renderer.render(scene, camera); }
-          catch (e) { showErr('Loop: ' + (e && e.message ? e.message : e)); }
+          try {
+            update();
+            coverBg();
+            renderer.clear();
+            renderer.render(bgScene, bgCam);   // 1) la fotocamera
+            renderer.render(scene, camera);    // 2) l'albero sopra (additivo = luce scommata)
+          } catch (e) { showErr('Loop: ' + (e && e.message ? e.message : e)); }
         });
 
         document.getElementById('start').style.display = 'none';
