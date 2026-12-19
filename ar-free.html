@@ -12,19 +12,18 @@
 
     video#cam { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
       object-fit: cover; z-index: 1; background: #000; }
-    /* fasce scure cinematiche (cornice) sopra la scena, sotto auguri/pulsante */
-    #bandTop, #bandBot { position: fixed; left: 0; right: 0; z-index: 4; pointer-events: none; display: none; }
-    #bandTop { top: 0; height: 26vh; background: linear-gradient(to bottom, #000 0%, #000 42%, rgba(0,0,0,0) 100%); }
-    #bandBot { bottom: 0; height: 30vh; background: linear-gradient(to top, #000 0%, #000 40%, rgba(0,0,0,0) 100%); }
+    /* cornice: cielo blu notte stellato (sopra la scena, sotto auguri/pulsante);
+       centro trasparente -> si vede la fotocamera + l'albero */
+    #frame { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; }
     canvas.gl { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 3; }
 
-    /* auguri nella fascia superiore */
+    /* auguri nella fascia superiore (una riga, corsivo elegante) */
     #greeting { position: fixed; left: 0; right: 0; top: 7%; z-index: 16; text-align: center;
-      display: none; pointer-events: none; line-height: 1.05; }
-    #greeting .g1 { display: block; font-family: "Snell Roundhand","Brush Script MT",cursive;
-      font-weight: 600; font-size: 44px; color: #fff7e8; text-shadow: 0 0 18px rgba(255,220,150,.55), 0 2px 6px rgba(0,0,0,.6); }
-    #greeting .g2 { display: block; font-family: "Snell Roundhand","Brush Script MT",cursive;
-      font-weight: 600; font-size: 40px; color: #ffce5a; text-shadow: 0 0 18px rgba(255,200,90,.6), 0 2px 6px rgba(0,0,0,.6); margin-top: 2px; }
+      display: none; pointer-events: none; line-height: 1.05; white-space: nowrap; }
+    #greeting .g1 { font-family: "Snell Roundhand","Brush Script MT",cursive;
+      font-weight: 600; font-size: 46px; color: #fff7e8; text-shadow: 0 0 18px rgba(255,220,150,.55), 0 2px 6px rgba(0,0,0,.6); }
+    #greeting .g2 { font-family: "Snell Roundhand","Brush Script MT",cursive;
+      font-weight: 600; font-size: 46px; color: #ffce5a; text-shadow: 0 0 18px rgba(255,200,90,.6), 0 2px 6px rgba(0,0,0,.6); margin-left: 10px; }
 
     /* schermata d'avvio (serve il tocco per aprire fotocamera + sensori) */
     #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
@@ -60,16 +59,15 @@
     #err { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 40; color: #ffb4b4;
       font-size: 13px; text-align: center; display: none; }
   </style>
-  <script src="tree-model.js?v=23"></script>
+  <script src="tree-model.js?v=24"></script>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.module.js" } }
   </script>
 </head>
 <body>
   <video id="cam" playsinline webkit-playsinline autoplay muted></video>
-  <div id="bandTop"></div>
-  <div id="bandBot"></div>
-  <div id="greeting"><span class="g1">Buon Natale</span><span class="g2">Andrea</span></div>
+  <canvas id="frame"></canvas>
+  <div id="greeting"><span class="g1">Auguri</span><span class="g2">Andrea</span></div>
   <div id="start">
     <button id="go" aria-label="Avvia"></button>
     <div class="sub">premi per iniziare</div>
@@ -120,6 +118,71 @@
 
     var err = document.getElementById('err');
     function showErr(m) { err.style.display = 'block'; err.textContent = m; }
+
+    // ---------- cornice: cielo blu notte stellato in alto e in basso ----------
+    // (stesso cielo dell'intro; centro TRASPARENTE -> si vede la camera + l'albero)
+    var frame = document.getElementById('frame');
+    var fctx = frame.getContext('2d');
+    var fstars = [], fW = 0, fH = 0, fdpr = Math.min(2, window.devicePixelRatio || 1);
+    function buildFrame() {
+      fW = window.innerWidth; fH = window.innerHeight;
+      frame.width = fW * fdpr; frame.height = fH * fdpr;
+      frame.style.width = fW + 'px'; frame.style.height = fH + 'px';
+      fctx.setTransform(fdpr, 0, 0, fdpr, 0, 0);
+      fstars = [];
+      var topH = fH * 0.30, botY = fH * 0.70;
+      var nz = Math.max(24, Math.round(fW / 26));
+      for (var i = 0; i < nz; i++) {
+        // una stella nella fascia ALTA e una nella fascia BASSA
+        fstars.push({ x: Math.random() * fW, y: Math.random() * topH,
+          r: Math.random() * 1.2 + 0.4, a: Math.random() * 0.5 + 0.4,
+          tw: Math.random() * 6.283, sp: Math.random() * 1.3 + 0.5, big: false });
+        fstars.push({ x: Math.random() * fW, y: botY + Math.random() * (fH - botY),
+          r: Math.random() * 1.2 + 0.4, a: Math.random() * 0.5 + 0.4,
+          tw: Math.random() * 6.283, sp: Math.random() * 1.3 + 0.5, big: false });
+      }
+      // qualche stella GRANDE e brillante vicino ai bordi (alto/basso)
+      var nBig = Math.max(3, Math.round(fW / 320));
+      for (var b = 0; b < nBig; b++) {
+        var top = Math.random() < 0.5;
+        var y = top ? Math.random() * fH * 0.14 : fH * (0.90 + Math.random() * 0.10);
+        fstars.push({ x: Math.random() * fW, y: y, r: Math.random() * 1.6 + 1.7,
+          a: Math.random() * 0.2 + 0.8, tw: Math.random() * 6.283,
+          sp: Math.random() * 0.8 + 0.4, big: true });
+      }
+    }
+    function drawFrame(now) {
+      requestAnimationFrame(drawFrame);
+      if (frame.style.display === 'none') return;
+      fctx.clearRect(0, 0, fW, fH);
+      // gradiente blu notte: pieno ai bordi, trasparente al centro (camera visibile)
+      var grd = fctx.createLinearGradient(0, 0, 0, fH);
+      grd.addColorStop(0.00, 'rgba(6,16,40,0.97)');
+      grd.addColorStop(0.16, 'rgba(6,14,34,0.80)');
+      grd.addColorStop(0.34, 'rgba(6,12,28,0.0)');
+      grd.addColorStop(0.66, 'rgba(6,12,28,0.0)');
+      grd.addColorStop(0.84, 'rgba(6,14,34,0.84)');
+      grd.addColorStop(1.00, 'rgba(5,11,26,0.98)');
+      fctx.fillStyle = grd; fctx.fillRect(0, 0, fW, fH);
+      var t = now / 1000;
+      for (var i = 0; i < fstars.length; i++) {
+        var s = fstars[i];
+        var tw = 0.55 + 0.45 * Math.sin(t * s.sp + s.tw);
+        var al = s.a * tw;
+        fctx.globalAlpha = al; fctx.fillStyle = '#ffffff';
+        fctx.shadowColor = 'rgba(200,225,255,0.9)'; fctx.shadowBlur = s.big ? 9 : 3;
+        fctx.beginPath(); fctx.arc(s.x, s.y, s.r, 0, 6.2832); fctx.fill();
+        if (s.big) {
+          fctx.shadowBlur = 0; fctx.strokeStyle = 'rgba(210,230,255,' + (al * 0.7).toFixed(2) + ')';
+          fctx.lineWidth = 0.9; var ray = s.r * 7 * tw;
+          fctx.beginPath();
+          fctx.moveTo(s.x - ray, s.y); fctx.lineTo(s.x + ray, s.y);
+          fctx.moveTo(s.x, s.y - ray); fctx.lineTo(s.x, s.y + ray);
+          fctx.stroke();
+        }
+      }
+      fctx.globalAlpha = 1; fctx.shadowBlur = 0;
+    }
 
     // ---------- shader scintille (identico all'AR con marcatore) ----------
     var VERT = [
@@ -350,6 +413,8 @@
       scene.add(placement);
       placement.visible = false;      // nascosto finché non premi «disegnalo qui»
 
+      buildFrame();                   // prepara il cielo stellato della cornice
+      requestAnimationFrame(drawFrame);
       window.addEventListener('resize', onResize);
     }
 
@@ -357,6 +422,7 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      buildFrame();
     }
 
     // adatta il video di sfondo a "cover" (riempie lo schermo senza deformare)
@@ -464,8 +530,7 @@
       placed = true;
       document.getElementById('hint').textContent = 'inquadra un punto e ripremi per spostarlo · pizzica per ingrandire';
       document.getElementById('greeting').style.display = 'block';
-      document.getElementById('bandTop').style.display = 'block';
-      document.getElementById('bandBot').style.display = 'block';
+      document.getElementById('frame').style.display = 'block';
     }
 
     function update() {

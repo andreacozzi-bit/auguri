@@ -96,53 +96,67 @@ window.TreeModel = {
       pts.push({ x: x, y: y, z: z, size: size, r: r, g: g, b: b, bright: bright });
     }
 
-    // STELLA in cima: NON una pallina, ma una SFERA di scintille
-    // (stesso stile dell'albero ma concentrato) con luci asimmetriche
-    // che si spandono nell'aria. Grande e molto luminosa.
+    // ====== STELLA in cima — stile foto: nucleo brillante + raggi a croce ======
+    // (una stella scintillante vista di fronte: corpo compatto + raggi lunghi di luce)
     var star = params.star != null ? params.star : 1;
-    var starN = 210;
     var starCY = height + baseRadius * 0.24;
-    var core = baseRadius * 0.10 * (0.85 + star * 0.4); // raggio del nucleo (più concentrato)
-    // schiacciamenti casuali per renderla ASIMMETRICA (non una palla perfetta)
-    var ax = 0.8 + Math.random() * 0.5, ay = 1.0 + Math.random() * 0.45, az = 0.8 + Math.random() * 0.5;
+    var core = baseRadius * 0.085 * (0.85 + star * 0.4);   // nucleo compatto
+
+    // 1) NUCLEO: piccola sfera densa di scintille (asimmetrica), oro + bianco caldo
+    var starN = 150;
+    var ax = 0.85 + Math.random() * 0.4, ay = 0.95 + Math.random() * 0.4, az = 0.85 + Math.random() * 0.4;
     for (var k = 0; k < starN; k++) {
-      // pochi "spruzzi" vicini (concentrata, non espansa), il resto nel nucleo
-      var spray = Math.random() < 0.28;
-      var rad = spray ? core * (1.0 + Math.random() * Math.random() * 2.0)
+      var spray = Math.random() < 0.22;
+      var rad = spray ? core * (1.0 + Math.random() * Math.random() * 1.6)
                       : core * Math.cbrt(Math.random());
       var su = Math.random() * Math.PI * 2;
       var sv = Math.acos(2 * Math.random() - 1);
       var ss = Math.sin(sv);
-      var sx = 0 + rad * ss * Math.cos(su) * ax;
+      var sx = rad * ss * Math.cos(su) * ax;
       var sy = starCY + rad * Math.cos(sv) * ay;
-      var sz = 0 + rad * ss * Math.sin(su) * az;
-      // colore: bianco caldo + ALCUNE luci DORATE dentro (anche oro profondo)
+      var sz = rad * ss * Math.sin(su) * az;
       var croll = Math.random();
-      var sr = 1.0, sg, sb;
-      if (croll < 0.22) { sg = 0.92; sb = 0.66; }       // poco bianco caldo
-      else if (croll < 0.66) { sg = 0.80; sb = 0.40; }  // oro
-      else { sg = 0.64; sb = 0.24; }                     // oro profondo (dentro)
-      var ssize = spray ? (0.42 + Math.random() * 0.6) : (0.55 + Math.random() * 0.8);
-      var sbr = spray ? (0.65 + Math.random() * 0.5) : (0.95 + Math.random() * 0.7);
-      pts.push({ x: sx, y: sy, z: sz, size: ssize, r: sr, g: sg, b: sb, bright: sbr });
+      var sg, sb;
+      if (croll < 0.30) { sg = 0.95; sb = 0.78; }       // bianco caldo
+      else if (croll < 0.70) { sg = 0.82; sb = 0.44; }  // oro
+      else { sg = 0.68; sb = 0.28; }                      // oro profondo
+      var ssize = spray ? (0.40 + Math.random() * 0.5) : (0.60 + Math.random() * 0.9);
+      var sbr = spray ? (0.70 + Math.random() * 0.5) : (1.10 + Math.random() * 0.8);
+      pts.push({ x: sx, y: sy, z: sz, size: ssize, r: 1.0, g: sg, b: sb, bright: sbr });
     }
 
-    // PUNTE della stella: 5 raggi sottili nel piano frontale (glint) -> si legge
-    // come stella vista di fronte, non come un grumo.
-    var rays = 5, rayLen = core * 3.4;
-    for (var rI = 0; rI < rays; rI++) {
-      var rang = -Math.PI / 2 + rI * (Math.PI * 2 / rays); // una punta verso l'alto
-      for (var sI = 1; sI <= 11; sI++) {
-        var f = sI / 11;
-        var rr2 = rayLen * f;
-        var jitt = core * 0.10;
-        var rx = Math.cos(rang) * rr2 + (Math.random() - 0.5) * jitt;
-        var ry = starCY + Math.sin(rang) * rr2 + (Math.random() - 0.5) * jitt;
-        var rz = (Math.random() - 0.5) * jitt;
-        pts.push({ x: rx, y: ry, z: rz, size: 0.5 + (1 - f) * 0.6,
-          r: 1.0, g: 0.85, b: 0.48, bright: (1.15 - f * 0.75) });
+    // 2) BAGLIORE centrale: poche luci grandi quasi bianche = il cuore brillante
+    for (var c2 = 0; c2 < 8; c2++) {
+      var ba = Math.random() * Math.PI * 2, brad = core * 0.26 * Math.random();
+      pts.push({ x: Math.cos(ba) * brad, y: starCY + Math.sin(ba) * brad, z: (Math.random() - 0.5) * core * 0.12,
+        size: 0.9 + Math.random() * 0.7, r: 1.0, g: 0.96, b: 0.85, bright: 1.6 + Math.random() * 0.6 });
+    }
+
+    // 3) RAGGI a croce (piano frontale z~0): verticale lungo in alto, orizzontali,
+    //    piccoli glint diagonali -> legge come una stella di luce, non un grumo.
+    function addStarRay(dx, dy, len, segs, baseSize, baseBri) {
+      for (var s = 1; s <= segs; s++) {
+        var f = s / segs;
+        var rr2 = len * f;
+        var jx = core * 0.05, jz = core * 0.08;
+        var rx = dx * rr2 + (Math.random() - 0.5) * jx;
+        var ry = starCY + dy * rr2 + (Math.random() - 0.5) * jx;
+        var rz = (Math.random() - 0.5) * jz;
+        pts.push({ x: rx, y: ry, z: rz,
+          size: baseSize * (1 - 0.7 * f) + 0.20,
+          r: 1.0, g: 0.90 - 0.08 * f, b: 0.62 - 0.26 * f,
+          bright: baseBri * (1.15 - f * 0.85) });
       }
     }
+    addStarRay( 0,  1, core * 6.5, 17, 1.1, 1.5);   // raggio in alto (il più lungo)
+    addStarRay( 0, -1, core * 4.2, 13, 1.0, 1.35);  // verso l'albero
+    addStarRay(-1,  0, core * 4.8, 14, 1.05, 1.4);  // sinistra (croce evidente)
+    addStarRay( 1,  0, core * 4.8, 14, 1.05, 1.4);  // destra
+    var diag = core * 2.2;
+    addStarRay( 0.70,  0.70, diag, 7, 0.85, 1.15);
+    addStarRay(-0.70,  0.70, diag, 7, 0.85, 1.15);
+    addStarRay( 0.70, -0.70, diag, 7, 0.85, 1.15);
+    addStarRay(-0.70, -0.70, diag, 7, 0.85, 1.15);
 
     return pts;
   }
