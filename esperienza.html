@@ -52,14 +52,14 @@
       align-items: center; justify-content: center; opacity: 0; transition: opacity 1.1s ease; }
     #orb.show { display: flex; opacity: 1; }
     /* orb per entrare in AR = grande stella brillante (core + lunghi raggi a croce) */
-    #orb .light { position: relative; width: 300px; height: 300px; border-radius: 50%; cursor: pointer;
+    #orb .light { position: relative; width: 190px; height: 190px; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff8e0 6%, #ffeebf 13%, #ffe0a2 21%,
         rgba(255,208,126,.52) 31%, rgba(255,192,112,.28) 42%, rgba(255,180,102,.12) 54%, rgba(255,172,96,.04) 64%, rgba(255,168,92,0) 72%);
       animation: breathe 3s ease-in-out infinite; }
     #orb .light::before, #orb .light::after { content: ""; position: absolute; left: 50%; top: 50%;
       transform: translate(-50%,-50%); pointer-events: none; filter: blur(.5px); }
-    #orb .light::before { width: 6px; height: 430px; background: linear-gradient(to bottom, transparent, rgba(255,250,235,.95) 50%, transparent); }
-    #orb .light::after  { width: 430px; height: 6px; background: linear-gradient(to right, transparent, rgba(255,250,235,.95) 50%, transparent); }
+    #orb .light::before { width: 5px; height: 280px; background: linear-gradient(to bottom, transparent, rgba(255,250,235,.95) 50%, transparent); }
+    #orb .light::after  { width: 280px; height: 5px; background: linear-gradient(to right, transparent, rgba(255,250,235,.95) 50%, transparent); }
     @keyframes breathe { 0%,100%{transform:scale(.94);filter:brightness(.95)} 50%{transform:scale(1.06);filter:brightness(1.16)} }
     #orb .cap { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #ffce5a;
       text-shadow: 0 0 14px rgba(255,200,90,.45); margin-top: -22px; }
