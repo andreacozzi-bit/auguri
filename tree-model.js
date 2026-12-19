@@ -51,10 +51,10 @@ window.TreeModel = {
       var offR, r, g, b, size, bright;
 
       if (pop === 0) {
-        // trefolo CHIARO (leggermente verso l'esterno)
+        // trefolo BRILLANTE (filo guida), oro chiaro caldo (non bianco)
         centerR = radiusCone + 0.018;
         offR = 0.012;
-        r = 1.0; g = 0.97; b = 0.86;
+        r = 1.0; g = 0.90; b = 0.58;
         size = (0.5 + 0.5 * rrSize) * (0.9 + Math.random() * 0.3);
         bright = (1.15 + Math.random() * 0.3) * (0.7 + 0.3 * rrSize);
       } else if (pop === 1) {
@@ -68,9 +68,9 @@ window.TreeModel = {
         // CORPO del TUBO: oro, tubo largo (gonfio), rastremato
         offR = 0.024 + 0.075 * rrSize;
         var rnd = Math.random();
-        if (rnd < 0.14) { r = 1.0; g = 0.93; b = 0.62; }        // scintilla bianco-oro
-        else if (rnd < 0.30) { r = 1.0; g = 0.66; b = 0.20; }   // ambra profonda
-        else { var vgold = 0.76 + Math.random() * 0.10; r = 1.0; g = vgold; b = 0.30 + Math.random() * 0.10; }
+        if (rnd < 0.06) { r = 1.0; g = 0.92; b = 0.60; }        // poche scintille oro chiaro
+        else if (rnd < 0.34) { r = 1.0; g = 0.64; b = 0.18; }   // ambra profonda
+        else { var vgold = 0.74 + Math.random() * 0.10; r = 1.0; g = vgold; b = 0.26 + Math.random() * 0.10; }
         size = (0.26 + 0.45 * rrSize) * (0.7 + Math.random() * 0.7);
         bright = (0.75 + Math.random() * 0.4) * densityComp;
       } else {
@@ -100,9 +100,9 @@ window.TreeModel = {
     // (stesso stile dell'albero ma concentrato) con luci asimmetriche
     // che si spandono nell'aria. Grande e molto luminosa.
     var star = params.star != null ? params.star : 1;
-    var starN = 240;
+    var starN = 210;
     var starCY = height + baseRadius * 0.24;
-    var core = baseRadius * 0.115 * (0.85 + star * 0.4); // raggio del nucleo (più concentrato)
+    var core = baseRadius * 0.10 * (0.85 + star * 0.4); // raggio del nucleo (più concentrato)
     // schiacciamenti casuali per renderla ASIMMETRICA (non una palla perfetta)
     var ax = 0.8 + Math.random() * 0.5, ay = 1.0 + Math.random() * 0.45, az = 0.8 + Math.random() * 0.5;
     for (var k = 0; k < starN; k++) {
@@ -119,12 +119,29 @@ window.TreeModel = {
       // colore: bianco caldo + ALCUNE luci DORATE dentro (anche oro profondo)
       var croll = Math.random();
       var sr = 1.0, sg, sb;
-      if (croll < 0.45) { sg = 0.95; sb = 0.80; }       // bianco caldo
-      else if (croll < 0.74) { sg = 0.80; sb = 0.42; }  // oro
-      else { sg = 0.66; sb = 0.26; }                    // oro profondo (dentro)
-      var ssize = spray ? (0.45 + Math.random() * 0.7) : (0.6 + Math.random() * 0.9);
-      var sbr = spray ? (0.8 + Math.random() * 0.6) : (1.1 + Math.random() * 0.8);
+      if (croll < 0.22) { sg = 0.92; sb = 0.66; }       // poco bianco caldo
+      else if (croll < 0.66) { sg = 0.80; sb = 0.40; }  // oro
+      else { sg = 0.64; sb = 0.24; }                     // oro profondo (dentro)
+      var ssize = spray ? (0.42 + Math.random() * 0.6) : (0.55 + Math.random() * 0.8);
+      var sbr = spray ? (0.65 + Math.random() * 0.5) : (0.95 + Math.random() * 0.7);
       pts.push({ x: sx, y: sy, z: sz, size: ssize, r: sr, g: sg, b: sb, bright: sbr });
+    }
+
+    // PUNTE della stella: 5 raggi sottili nel piano frontale (glint) -> si legge
+    // come stella vista di fronte, non come un grumo.
+    var rays = 5, rayLen = core * 3.4;
+    for (var rI = 0; rI < rays; rI++) {
+      var rang = -Math.PI / 2 + rI * (Math.PI * 2 / rays); // una punta verso l'alto
+      for (var sI = 1; sI <= 11; sI++) {
+        var f = sI / 11;
+        var rr2 = rayLen * f;
+        var jitt = core * 0.10;
+        var rx = Math.cos(rang) * rr2 + (Math.random() - 0.5) * jitt;
+        var ry = starCY + Math.sin(rang) * rr2 + (Math.random() - 0.5) * jitt;
+        var rz = (Math.random() - 0.5) * jitt;
+        pts.push({ x: rx, y: ry, z: rz, size: 0.5 + (1 - f) * 0.6,
+          r: 1.0, g: 0.85, b: 0.48, bright: (1.15 - f * 0.75) });
+      }
     }
 
     return pts;
