@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Albero di luci — AR (senza marcatore)</title>
   <style>
-    @font-face { font-family: "Great Vibes"; src: url("fonts/greatvibes.ttf") format("truetype");
-      font-weight: 400; font-display: swap; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6f1e6;
@@ -22,12 +20,12 @@
     /* auguri nella fascia superiore (una riga, corsivo elegante) */
     #greeting { position: fixed; left: 0; right: 0; top: 7%; z-index: 16; text-align: center;
       display: none; pointer-events: none; line-height: 1.05; white-space: nowrap; }
-    #greeting .g1 { font-family: "Great Vibes","Snell Roundhand",cursive;
-      font-weight: 400; font-size: clamp(42px, 13vw, 58px); color: #fdf6e6;
-      text-shadow: 0 0 10px rgba(255,225,165,.35), 0 2px 5px rgba(0,0,0,.55); }
-    #greeting .g2 { font-family: "Great Vibes","Snell Roundhand",cursive;
-      font-weight: 400; font-size: clamp(42px, 13vw, 58px); color: #ffce5a; margin-left: 14px;
-      text-shadow: 0 0 10px rgba(255,205,100,.4), 0 2px 5px rgba(0,0,0,.55); }
+    #greeting .g1 { font-family: "Snell Roundhand","Brush Script MT",cursive;
+      font-weight: 400; font-size: 46px; color: #fdf6e6;
+      text-shadow: 0 0 12px rgba(255,225,165,.4), 0 2px 5px rgba(0,0,0,.55); }
+    #greeting .g2 { font-family: "Snell Roundhand","Brush Script MT",cursive;
+      font-weight: 400; font-size: 46px; color: #ffce5a; margin-left: 10px;
+      text-shadow: 0 0 12px rgba(255,205,100,.45), 0 2px 5px rgba(0,0,0,.55); }
 
     /* schermata d'avvio (serve il tocco per aprire fotocamera + sensori) */
     #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
