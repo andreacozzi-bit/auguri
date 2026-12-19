@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Albero di luci — AR (senza marcatore)</title>
   <style>
+    @font-face { font-family: "Great Vibes"; src: url("fonts/greatvibes.ttf") format("truetype");
+      font-weight: 400; font-display: swap; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #000;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6f1e6;
@@ -20,10 +22,12 @@
     /* auguri nella fascia superiore (una riga, corsivo elegante) */
     #greeting { position: fixed; left: 0; right: 0; top: 7%; z-index: 16; text-align: center;
       display: none; pointer-events: none; line-height: 1.05; white-space: nowrap; }
-    #greeting .g1 { font-family: "Snell Roundhand","Brush Script MT",cursive;
-      font-weight: 600; font-size: 46px; color: #fff7e8; text-shadow: 0 0 18px rgba(255,220,150,.55), 0 2px 6px rgba(0,0,0,.6); }
-    #greeting .g2 { font-family: "Snell Roundhand","Brush Script MT",cursive;
-      font-weight: 600; font-size: 46px; color: #ffce5a; text-shadow: 0 0 18px rgba(255,200,90,.6), 0 2px 6px rgba(0,0,0,.6); margin-left: 10px; }
+    #greeting .g1 { font-family: "Great Vibes","Snell Roundhand",cursive;
+      font-weight: 400; font-size: clamp(42px, 13vw, 58px); color: #fdf6e6;
+      text-shadow: 0 0 10px rgba(255,225,165,.35), 0 2px 5px rgba(0,0,0,.55); }
+    #greeting .g2 { font-family: "Great Vibes","Snell Roundhand",cursive;
+      font-weight: 400; font-size: clamp(42px, 13vw, 58px); color: #ffce5a; margin-left: 14px;
+      text-shadow: 0 0 10px rgba(255,205,100,.4), 0 2px 5px rgba(0,0,0,.55); }
 
     /* schermata d'avvio (serve il tocco per aprire fotocamera + sensori) */
     #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
@@ -49,13 +53,26 @@
     #reticle::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
       transform: translate(-50%,-50%); border-radius: 50%; background: #ffce5a; box-shadow: 0 0 8px #ffce5a; }
 
-    /* pulsante "disegnalo qui" */
+    /* pulsante «disegnalo qui»: pallina di Natale rettangolare (vetro lucido) */
     #place { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 20;
-      display: none; padding: 14px 26px; border: 1.5px solid rgba(255,206,122,.9); border-radius: 30px;
-      background: rgba(10,8,2,.55); color: #ffce5a; font-size: 15px; letter-spacing: 2px;
-      text-transform: uppercase; cursor: pointer; backdrop-filter: blur(4px);
-      box-shadow: 0 0 18px rgba(255,200,90,.35); -webkit-backdrop-filter: blur(4px); }
-    #place:active { background: rgba(255,206,122,.18); }
+      display: none; padding: 16px 32px; border-radius: 20px; overflow: hidden;
+      border: 1.5px solid rgba(255,214,140,.8);
+      color: #ffe0a0; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; font-weight: 600; cursor: pointer;
+      background:
+        radial-gradient(120% 80% at 50% -15%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 40%),
+        linear-gradient(180deg, #2d539c 0%, #1b3870 45%, #0d2250 100%);
+      text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 10px rgba(255,205,110,.35);
+      box-shadow:
+        0 7px 18px rgba(0,0,0,.5),
+        0 0 22px rgba(130,165,255,.25),
+        inset 0 2px 3px rgba(255,255,255,.6),
+        inset 0 -9px 16px rgba(0,0,0,.5),
+        inset 0 1px 0 rgba(255,255,255,.35); }
+    #place::before { content: ""; position: absolute; left: 9%; right: 9%; top: 5px; height: 42%;
+      border-radius: 16px 16px 26px 26px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0)); }
+    #place:active { transform: translateX(-50%) translateY(1px);
+      box-shadow: 0 3px 9px rgba(0,0,0,.55), inset 0 2px 7px rgba(0,0,0,.45); }
     #err { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 40; color: #ffb4b4;
       font-size: 13px; text-align: center; display: none; }
   </style>
