@@ -244,7 +244,7 @@
       if (t < 0) { for (var j = 0; j < els.length; j++) els[j].style.opacity = 0;
         introRAF = requestAnimationFrame(introFrame); return; }
       var speed = lineGap / SPL;
-      var scroll = -lineGap * 1.3 + speed * t;          // velocità COSTANTE fino alla fine
+      var scroll = -(vh * 0.5 + 40) + speed * t;        // la prima riga entra dal BORDO BASSO; velocità costante
       var scrollCenterLast = last * lineGap;
       var orbAt = scrollCenterLast + vh * 0.35;         // l'orb compare mentre l'ultima riga sparisce in alto
       var sigma = lineGap * 0.8;
