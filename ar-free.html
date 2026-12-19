@@ -38,7 +38,7 @@
     #start .sub { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #ffce5a;
       text-shadow: 0 0 14px rgba(255,200,90,.45); }
 
-    #hint { position: fixed; left: 0; right: 0; bottom: 118px; z-index: 20; text-align: center;
+    #hint { display: none; position: fixed; left: 0; right: 0; bottom: 118px; z-index: 20; text-align: center;
       font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffce5a;
       text-shadow: 0 0 14px rgba(255,200,90,.5); pointer-events: none; }
 
@@ -105,7 +105,7 @@
       scale: num('s', 1.0),         // scala iniziale (pizzica per cambiarla)
       dist: num('dist', 1.6),       // distanza iniziale davanti alla camera (metri)
       aimY: num('aim', 0.78),       // posizione del mirino sullo schermo (0=alto, 1=basso): la base va lì
-      drop: num('drop', 0.0),       // quanto sotto il punto mirato parte la base (0 = esatto)
+      drop: num('drop', -0.12),     // negativo = base un po' PIU' IN ALTO del mirino (albero alzato)
       // scritta
       labScale: num('lab', 0.9),
       labArc: num('arc', 6500),
