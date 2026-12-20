@@ -546,16 +546,18 @@
 
     // ---- scatta foto (senza bottoni/mirino) e condividi ----
     function drawGreetingOn(c, W, H) {
-      var scale = H / window.innerHeight, fs = 46 * scale, gap = 10 * scale;
-      c.textAlign = 'left'; c.textBaseline = 'top';
-      c.font = '400 ' + fs + 'px "Snell Roundhand","Brush Script MT",cursive';
-      var t1 = 'Auguri', nm = currentName();
-      var w1 = c.measureText(t1).width, w2 = c.measureText(nm).width, total = w1 + gap + w2;
-      var x = (W - total) / 2, y = H * 0.07;
+      var scale = H / window.innerHeight;
       c.save();
-      c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 6 * scale; c.shadowOffsetY = 2 * scale;
-      c.fillStyle = '#fdf6e6'; c.fillText(t1, x, y);
-      c.fillStyle = '#ffce5a'; c.fillText(nm, x + w1 + gap, y);
+      c.textAlign = 'center';
+      c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowOffsetY = 2 * scale;
+      // "Auguri" centrato in alto
+      c.font = '400 ' + (46 * scale) + 'px "Snell Roundhand","Brush Script MT",cursive';
+      c.textBaseline = 'top'; c.shadowBlur = 6 * scale;
+      c.fillStyle = '#fdf6e6'; c.fillText('Auguri', W / 2, H * 0.07);
+      // nome centrato in basso (lo spazio libero senza i bottoni)
+      c.font = '400 ' + (54 * scale) + 'px "Snell Roundhand","Brush Script MT",cursive';
+      c.textBaseline = 'alphabetic'; c.shadowBlur = 8 * scale;
+      c.fillStyle = '#ffce5a'; c.fillText(currentName(), W / 2, H * 0.92);
       c.restore();
     }
     function takePhoto() {
