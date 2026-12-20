@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Un regalo per te</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #04091c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6f1e6;
+      -webkit-tap-highlight-color: transparent; touch-action: none; }
+
+    /* fotocamera: sorgente della texture WebGL (occlusa dal canvas gl) */
+    video#cam { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; background: #000; }
+    /* canvas three.js (camera dentro il WebGL + albero) */
+    canvas.gl { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; }
+    /* cielo stellato: in intro copre tutto (azzurro→blu notte), in AR centro trasparente + fasce */
+    #sky { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+
+    /* parole dell'intro (corsivo come gli auguri) */
+    #stage { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+    .line { position: absolute; left: 50%; top: 50%; width: 82%; max-width: 520px;
+      text-align: center; line-height: 1.25; opacity: 0;
+      font-family: "Snell Roundhand","Brush Script MT",cursive; font-weight: 400;
+      font-size: clamp(26px, 7vw, 40px);
+      will-change: transform, opacity; transform: translate(-50%, -50%); }
+
+    /* auguri in AR (una riga, stesso corsivo) */
+    #greeting { position: fixed; left: 0; right: 0; top: 7%; z-index: 16; text-align: center;
+      display: none; pointer-events: none; line-height: 1.05; white-space: nowrap; }
+    #greeting .g1 { font-family: "Snell Roundhand","Brush Script MT",cursive; font-weight: 400;
+      font-size: 46px; color: #fdf6e6; text-shadow: 0 0 12px rgba(255,225,165,.4), 0 2px 5px rgba(0,0,0,.55); }
+    #greeting .g2 { font-family: "Snell Roundhand","Brush Script MT",cursive; font-weight: 400;
+      font-size: 46px; color: #ffce5a; margin-left: 10px; text-shadow: 0 0 12px rgba(255,205,100,.45), 0 2px 5px rgba(0,0,0,.55); }
+
+    /* schermata iniziale: tocco per far partire musica + parole */
+    #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 26px; cursor: pointer; }
+    /* pulsante iniziale = stella brillante piccola (core + raggi a croce) */
+    .seed { position: relative; width: 16px; height: 16px; border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #fff6d8 24%, rgba(255,214,130,.6) 46%, rgba(255,200,110,0) 72%);
+      box-shadow: 0 0 22px 7px rgba(255,210,120,.55); animation: twinkle 1.9s ease-in-out infinite; }
+    .seed::before, .seed::after { content: ""; position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%,-50%); pointer-events: none; }
+    .seed::before { width: 2px; height: 54px; background: linear-gradient(to bottom, transparent, #fff 50%, transparent); }
+    .seed::after  { width: 54px; height: 2px; background: linear-gradient(to right, transparent, #fff 50%, transparent); }
+    @keyframes twinkle { 0%,100%{transform:scale(.9); filter:brightness(.95)} 50%{transform:scale(1.2); filter:brightness(1.3)} }
+    #start .t { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: rgba(246,241,230,.6); }
+
+    /* orb finale: luce da premere per aprire la realtà aumentata */
+    #orb { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column;
+      align-items: center; justify-content: center; opacity: 0; transition: opacity 1.1s ease; }
+    #orb.show { display: flex; opacity: 1; }
+    /* orb per entrare in AR = grande stella brillante (core + lunghi raggi a croce) */
+    #orb .light { position: relative; width: 190px; height: 190px; border-radius: 50%; cursor: pointer;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fff8e0 6%, #ffeebf 13%, #ffe0a2 21%,
+        rgba(255,208,126,.52) 31%, rgba(255,192,112,.28) 42%, rgba(255,180,102,.12) 54%, rgba(255,172,96,.04) 64%, rgba(255,168,92,0) 72%);
+      animation: breathe 3s ease-in-out infinite; }
+    #orb .light::before, #orb .light::after { content: ""; position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%,-50%); pointer-events: none; filter: blur(.5px); }
+    #orb .light::before { width: 5px; height: 280px; background: linear-gradient(to bottom, transparent, rgba(255,250,235,.95) 50%, transparent); }
+    #orb .light::after  { width: 280px; height: 5px; background: linear-gradient(to right, transparent, rgba(255,250,235,.95) 50%, transparent); }
+    @keyframes breathe { 0%,100%{transform:scale(.94);filter:brightness(.95)} 50%{transform:scale(1.06);filter:brightness(1.16)} }
+    #orb .cap { font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: #ffce5a;
+      text-shadow: 0 0 14px rgba(255,200,90,.45); margin-top: -22px; }
+
+    #hint { display: none; position: fixed; left: 0; right: 0; bottom: 118px; z-index: 20; text-align: center;
+      font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffce5a;
+      text-shadow: 0 0 14px rgba(255,200,90,.5); pointer-events: none; }
+
+    #reticle { position: fixed; left: 50%; top: 52%; transform: translate(-50%,-50%);
+      z-index: 15; width: 46px; height: 46px; border-radius: 50%;
+      border: 2px solid rgba(255,206,122,.85); box-shadow: 0 0 16px rgba(255,200,90,.5), inset 0 0 10px rgba(255,200,90,.35);
+      display: none; pointer-events: none; }
+    #reticle::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
+      transform: translate(-50%,-50%); border-radius: 50%; background: #ffce5a; box-shadow: 0 0 8px #ffce5a; }
+
+    /* barra comandi in AR: [foto] [disegnalo qui] [omino] */
+    #controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 20;
+      display: none; align-items: center; gap: 14px; }
+    /* base vetro scuro traslucido condivisa dai tre pulsanti */
+    .gbtn { position: relative; overflow: hidden; border: none; cursor: pointer; color: #ffd98a;
+      -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+      background:
+        radial-gradient(120% 80% at 50% -15%, rgba(255,255,255,.26) 0%, rgba(255,255,255,0) 42%),
+        linear-gradient(180deg, rgba(18,30,58,.70) 0%, rgba(9,18,40,.78) 45%, rgba(4,10,26,.84) 100%);
+      box-shadow: 0 6px 16px rgba(0,0,0,.45), inset 0 1px 2px rgba(255,255,255,.32), inset 0 -8px 14px rgba(0,0,0,.42); }
+    .gbtn::before { content: ""; position: absolute; left: 10%; right: 10%; top: 5px; height: 40%;
+      border-radius: 14px 14px 24px 24px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0)); }
+    .gbtn:active { transform: translateY(1px);
+      box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 2px 6px rgba(0,0,0,.4); }
+    /* pulsante centrale «disegnalo qui» (più grande) */
+    #place { padding: 16px 26px; border-radius: 20px; white-space: nowrap;
+      font-size: 15px; letter-spacing: 2px; text-transform: uppercase; font-weight: 600;
+      text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+    /* bottoni laterali quadrati (foto a sinistra, omino a destra), stessa taglia */
+    .cbtn { width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+    .cbtn svg { width: 27px; height: 27px; display: block; }
+
+    /* overlay cambio nome + overlay foto (fallback) */
+    #nameOverlay, #photoOverlay { position: fixed; inset: 0; z-index: 50; display: none;
+      align-items: center; justify-content: center; flex-direction: column; gap: 18px; padding: 24px;
+      background: rgba(4,9,28,.92); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    .nbox { width: 86%; max-width: 360px; display: flex; flex-direction: column; gap: 16px;
+      padding: 26px 22px; border-radius: 22px;
+      background: linear-gradient(180deg, rgba(18,30,58,.9), rgba(6,12,30,.94)); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    .nttl { font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: #ffce5a; text-align: center; }
+    #nameInput { width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,206,122,.4);
+      background: rgba(0,0,0,.35); color: #fdf6e6; font-size: 22px; text-align: center;
+      font-family: "Snell Roundhand","Brush Script MT",cursive; }
+    #nameInput:focus { outline: none; border-color: rgba(255,206,122,.9); }
+    .nrow { display: flex; gap: 12px; justify-content: center; }
+    .nb { padding: 12px 22px; border-radius: 14px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; }
+    #photoImg { max-width: 92%; max-height: 72%; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+    .pcap { font-size: 13px; letter-spacing: 1px; color: rgba(246,241,230,.85); text-align: center; }
+
+    #err { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 40; color: #ffb4b4;
+      font-size: 13px; text-align: center; display: none; }
+  </style>
+  <script src="tree-model.js?v=24"></script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.137.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <video id="cam" playsinline webkit-playsinline autoplay muted></video>
+  <canvas id="sky"></canvas>
+  <div id="stage"></div>
+  <div id="greeting"><span class="g1">Auguri</span><span class="g2">Andrea</span></div>
+
+  <div id="start"><div class="seed"></div><div class="t">toccami</div></div>
+  <div id="orb"><div class="light" role="button" aria-label="Apri la fotocamera"></div><div class="cap">premi e inquadra</div></div>
+
+  <div id="reticle"></div>
+  <div id="hint">inquadra il punto e premi «disegnalo qui»</div>
+  <div id="controls">
+    <button id="shot" class="gbtn cbtn" aria-label="Scatta la foto e condividi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ffd98a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.8A1.6 1.6 0 0 1 5.1 7.2h2L8.3 5.2h7.4l1.2 2h2A1.6 1.6 0 0 1 20.5 8.8v8.4A1.6 1.6 0 0 1 18.9 18.8H5.1A1.6 1.6 0 0 1 3.5 17.2z"/><circle cx="12" cy="12.8" r="3.3"/></svg>
+    </button>
+    <button id="place" class="gbtn">✦ disegnalo qui</button>
+    <button id="nameBtn" class="gbtn cbtn" aria-label="Cambia il nome degli auguri">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ffd98a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.4c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>
+    </button>
+  </div>
+  <div id="err"></div>
+
+  <div id="nameOverlay"><div class="nbox">
+    <div class="nttl">Scrivi il tuo nome</div>
+    <input id="nameInput" type="text" maxlength="22" autocomplete="off" autocapitalize="words" placeholder="es. Marco" />
+    <div class="nrow"><button id="nameCancel" class="gbtn nb">Annulla</button><button id="nameOk" class="gbtn nb">OK</button></div>
+  </div></div>
+  <div id="photoOverlay">
+    <img id="photoImg" alt="Auguri" />
+    <div class="pcap">Tieni premuto sull'immagine per salvarla</div>
+    <button id="photoClose" class="gbtn nb">Chiudi</button>
+  </div>
+
+  <audio id="music" src="musica.m4a" preload="auto" loop></audio>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    var Q = new URLSearchParams(location.search);
+    var num = function (k, d) { var v = parseFloat(Q.get(k)); return isFinite(v) ? v : d; };
+
+    var err = document.getElementById('err');
+    function showErr(m) { err.style.display = 'block'; err.textContent = m; }
+
+    var music = document.getElementById('music');
+    var started = false;   // true dopo il primo tocco (musica avviata)
+
+    // la musica si FERMA quando la pagina va in sottofondo / schermo in standby,
+    // e riparte quando si torna sulla pagina (iOS lascerebbe suonare in background)
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { try { music.pause(); } catch (e) {} }
+      else if (started) { music.play().catch(function () {}); }
+    });
+    window.addEventListener('pagehide', function () { try { music.pause(); } catch (e) {} });
+
+    // ======================================================================
+    //  NOME degli auguri (personalizzabile): "Auguri <nome>"
+    //  - da link ?nome=Marco, oppure dal pulsante omino; ricordato sul telefono
+    // ======================================================================
+    var qNome = Q.get('nome'); if (qNome) { try { localStorage.setItem('auguriNome', qNome.slice(0, 22)); } catch (e) {} }
+    function currentName() { try { return localStorage.getItem('auguriNome') || 'Andrea'; } catch (e) { return 'Andrea'; } }
+    function applyName() { document.querySelector('#greeting .g2').textContent = currentName(); }
+    applyName();
+    (function () {
+      var ov = document.getElementById('nameOverlay'), inp = document.getElementById('nameInput');
+      function openName() { inp.value = currentName(); ov.style.display = 'flex'; setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 60); }
+      function closeName() { ov.style.display = 'none'; }
+      function saveName() { var v = inp.value.trim().slice(0, 22); if (v) { try { localStorage.setItem('auguriNome', v); } catch (e) {} applyName(); } closeName(); }
+      document.getElementById('nameBtn').addEventListener('click', openName);
+      document.getElementById('nameCancel').addEventListener('click', closeName);
+      document.getElementById('nameOk').addEventListener('click', saveName);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+    })();
+
+    // ======================================================================
+    //  CIELO STELLATO condiviso: intro (azzurro pieno) -> AR (centro trasparente)
+    //  reveal 0 = intro, 1 = AR. In mezzo si "apre" la finestra sulla camera.
+    // ======================================================================
+    var sky = document.getElementById('sky');
+    var sctx = sky.getContext('2d');
+    var stars = [], skyW = 0, skyH = 0, sdpr = Math.min(2, window.devicePixelRatio || 1);
+    var reveal = 0, revealTarget = 0, revealSpeed = 0.7;  // unità al secondo
+    var lastSky = 0;
+
+    function buildSky() {
+      skyW = window.innerWidth; skyH = window.innerHeight;
+      sky.width = skyW * sdpr; sky.height = skyH * sdpr;
+      sky.style.width = skyW + 'px'; sky.style.height = skyH + 'px';
+      sctx.setTransform(sdpr, 0, 0, sdpr, 0, 0);
+      stars = [];
+      var n = Math.round(skyW * skyH / 7000); n = Math.max(90, Math.min(220, n));
+      for (var i = 0; i < n; i++) {
+        var y = Math.random() * skyH;
+        stars.push({ x: Math.random() * skyW, y: y, r: Math.random() * 1.3 + 0.4,
+          a: Math.random() * 0.5 + 0.35, tw: Math.random() * 6.283, sp: Math.random() * 1.4 + 0.5,
+          big: false, center: (y > skyH * 0.30 && y < skyH * 0.70) });
+      }
+      // stelle grandi e brillanti nelle fasce blu notte (restano anche in AR)
+      var nBig = Math.max(6, Math.round(skyW / 200));
+      for (var b = 0; b < nBig; b++) {
+        var top = Math.random() < 0.5;
+        var yy = top ? Math.random() * skyH * 0.20 : skyH * (0.80 + Math.random() * 0.20);
+        stars.push({ x: Math.random() * skyW, y: yy, r: Math.random() * 1.7 + 1.7,
+          a: Math.random() * 0.22 + 0.78, tw: Math.random() * 6.283, sp: Math.random() * 0.9 + 0.4,
+          big: true, center: false });
+      }
+    }
+    function drawSky(now) {
+      requestAnimationFrame(drawSky);
+      var dt = lastSky ? (now - lastSky) / 1000 : 0; lastSky = now;
+      if (reveal < revealTarget) reveal = Math.min(revealTarget, reveal + revealSpeed * dt);
+      else if (reveal > revealTarget) reveal = Math.max(revealTarget, reveal - revealSpeed * dt);
+
+      sctx.clearRect(0, 0, skyW, skyH);
+      // gradiente: alpha dei punti centrali va da 1 (intro) a 0 (AR); le fasce restano
+      function stop(aIntro, aAR) { return (aIntro + (aAR - aIntro) * reveal).toFixed(3); }
+      var g = sctx.createLinearGradient(0, 0, 0, skyH);
+      g.addColorStop(0.00, 'rgba(4,9,28,'    + stop(1, 0.97) + ')');
+      g.addColorStop(0.16, 'rgba(8,20,51,'   + stop(1, 0.80) + ')');
+      g.addColorStop(0.32, 'rgba(18,48,106,' + stop(1, 0.0)  + ')');
+      g.addColorStop(0.50, 'rgba(28,63,128,' + stop(1, 0.0)  + ')');
+      g.addColorStop(0.68, 'rgba(18,48,106,' + stop(1, 0.0)  + ')');
+      g.addColorStop(0.84, 'rgba(8,20,51,'   + stop(1, 0.84) + ')');
+      g.addColorStop(1.00, 'rgba(4,9,28,'    + stop(1, 0.98) + ')');
+      sctx.fillStyle = g; sctx.fillRect(0, 0, skyW, skyH);
+
+      var t = now / 1000;
+      for (var i = 0; i < stars.length; i++) {
+        var s = stars[i];
+        var tw = 0.55 + 0.45 * Math.sin(t * s.sp + s.tw);
+        var fade = s.center ? (1 - reveal) : 1;        // le stelle centrali spariscono in AR
+        var al = s.a * tw * fade;
+        if (al < 0.01) continue;
+        sctx.globalAlpha = al; sctx.fillStyle = '#ffffff';
+        sctx.shadowColor = 'rgba(200,225,255,0.9)'; sctx.shadowBlur = s.big ? 9 : 3;
+        sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, 6.2832); sctx.fill();
+        if (s.big) {
+          sctx.shadowBlur = 0; sctx.strokeStyle = 'rgba(210,230,255,' + (al * 0.7).toFixed(2) + ')';
+          sctx.lineWidth = 0.9; var ray = s.r * 7 * tw;
+          sctx.beginPath();
+          sctx.moveTo(s.x - ray, s.y); sctx.lineTo(s.x + ray, s.y);
+          sctx.moveTo(s.x, s.y - ray); sctx.lineTo(s.x, s.y + ray);
+          sctx.stroke();
+        }
+      }
+      sctx.globalAlpha = 1; sctx.shadowBlur = 0;
+    }
+    buildSky();
+    window.addEventListener('resize', function () { buildSky(); });
+    requestAnimationFrame(drawSky);
+
+    // ======================================================================
+    //  INTRO: parole che salgono (lente: piccole+bianche -> grandi+oro -> via)
+    // ======================================================================
+    var LINES = [
+      "Quest'anno ti è andata di lusso!",
+      "Non solo niente pezzo di legno,",
+      "ti ho pure risolto il centrotavola.",
+      "Piazzalo dove vuoi,",
+      "zoomalo, restringilo.",
+      "Sposti la telecamera",
+      "e lui resta lì ad aspettarti.",
+      "Ok, è virtuale.",
+      "Ma si può avere tutto dalla vita?"
+    ];
+    var stage = document.getElementById('stage');
+    var els = LINES.map(function (txt) {
+      var d = document.createElement('div'); d.className = 'line'; d.textContent = txt;
+      stage.appendChild(d); return d;
+    });
+    var SPL = 2.5;                 // secondi per riga (velocità di scorrimento)
+    var LEADIN = 3.0;              // la musica suona da sola prima delle parole
+    var lineGap, introT0 = null, introRAF = null, introEnded = false;
+    function layoutIntro() { lineGap = Math.max(96, window.innerHeight * 0.155); }
+    layoutIntro(); window.addEventListener('resize', layoutIntro);
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function introFrame(now) {
+      var t = (now - introT0) / 1000 - LEADIN;      // le parole partono dopo LEADIN
+      var vh = window.innerHeight, last = LINES.length - 1;
+      if (t < 0) { for (var j = 0; j < els.length; j++) els[j].style.opacity = 0;
+        introRAF = requestAnimationFrame(introFrame); return; }
+      var speed = lineGap / SPL;
+      var scroll = -(vh * 0.5 + 40) + speed * t;        // la prima riga entra dal BORDO BASSO; velocità costante
+      var scrollCenterLast = last * lineGap;
+      var orbAt = scrollCenterLast + vh * 0.35;         // l'orb compare mentre l'ultima riga sparisce in alto
+      var sigma = lineGap * 0.8;
+      for (var i = 0; i < els.length; i++) {
+        var offset = i * lineGap - scroll;
+        var screenY = vh * 0.5 + offset;
+        // le parole compaiono una riga dentro il bordo basso e spariscono una riga dentro il bordo alto
+        var yTop = lineGap, yBot = vh - lineGap, band = 75;
+        var edge = Math.max(0, Math.min(1, (screenY - yTop) / band)) * Math.max(0, Math.min(1, (yBot - screenY) / band));
+        var f = Math.exp(-(offset * offset) / (sigma * sigma));
+        var s = 0.9 + 0.30 * f;
+        var op = (0.30 + 0.70 * f) * edge;
+        var r = 255, gg = Math.round(lerp(255, 208, f)), bl = Math.round(lerp(255, 96, f));
+        var el = els[i];
+        el.style.transform = 'translate(-50%, -50%) translateY(' + offset.toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
+        el.style.opacity = op.toFixed(3);
+        el.style.color = 'rgb(' + r + ',' + gg + ',' + bl + ')';
+        el.style.textShadow =
+          '0 0 ' + (3 + 5 * f).toFixed(1) + 'px rgba(255,246,220,' + (0.22 + 0.6 * f).toFixed(2) + '), ' +
+          '0 0 ' + (11 + 22 * f).toFixed(0) + 'px rgba(255,212,142,' + (0.14 + 0.34 * f).toFixed(2) + ')';
+      }
+      if (scroll >= orbAt && !introEnded) { introEnded = true; showOrb(); }
+      introRAF = requestAnimationFrame(introFrame);
+    }
+
+    function begin() {
+      started = true;
+      document.getElementById('start').style.display = 'none';
+      try { music.currentTime = 0; music.volume = 0.0; music.play(); } catch (e) {}
+      // dissolvenza d'ingresso della musica
+      var v = 0; var fin = setInterval(function () { v += 0.06; music.volume = Math.min(0.72, v); if (v >= 0.72) clearInterval(fin); }, 90);
+      introT0 = performance.now();
+      introRAF = requestAnimationFrame(introFrame);
+    }
+    document.getElementById('start').addEventListener('click', begin);
+
+    var orb = document.getElementById('orb');
+    function showOrb() { orb.classList.add('show'); }
+    orb.querySelector('.light').addEventListener('click', goAR);
+
+    // ======================================================================
+    //  AR senza marcatore (world-lock giroscopio) — musica NON si interrompe
+    // ======================================================================
+    var CONFIG = {
+      lights: num('n', 3600), height: num('h', 0.75), baseRadius: num('r', 0.26), wraps: num('wraps', 7),
+      star: num('star', 0.9), colored: num('col', 0.3), riseDuration: num('rise', 3.2), travel: num('travel', 1.3),
+      spiralSpin: num('spin', 3.0), pointSize: num('ps', 13), bright: num('bri', 1.1),
+      twinkleSpeed: 2.2, twinkleAmount: 0.9, floatAmp: num('float', 0.03), floatSpeed: 0.75,
+      autoSpin: num('rot', 0.15), scale: num('s', 1.0), dist: num('dist', 1.6), aimY: num('aim', 0.78), drop: num('drop', -0.12),
+      glow: Q.get('glow') !== '0', glowMul: num('glowmul', 2.6), glowAlpha: num('galpha', 0.16)
+    };
+
+    var VERT = [
+      'attribute float aSize;', 'attribute float aPhase;', 'attribute float aAlpha;',
+      'attribute float aSpeed;', 'attribute vec3 aColor;',
+      'uniform float uTime;', 'uniform float uTwSpeed;', 'uniform float uTwAmt;', 'uniform float uSize;',
+      'varying vec3 vColor;', 'varying float vAlpha;',
+      'void main() {',
+      '  float spd = aSpeed * uTwSpeed;',
+      '  float w = 0.5 + 0.5 * sin(uTime * spd + aPhase);',
+      '  float spark = pow(w, 5.0);',
+      '  float lvl = 0.3 + 0.7 * w;',
+      '  float bri = lvl * (1.0 + uTwAmt * 0.9 * spark);',
+      '  float szf = 0.9 + 0.25 * w;',
+      '  vColor = aColor * bri; vAlpha = aAlpha;',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+      '  float sz = uSize * aSize * szf;',
+      '  gl_PointSize = clamp(sz, 2.0, 160.0);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n');
+    var FRAG = [
+      'varying vec3 vColor;', 'varying float vAlpha;',
+      'void main() {',
+      '  vec2 pc = gl_PointCoord - vec2(0.5);', '  float d = length(pc);', '  if (d > 0.5) discard;',
+      '  float g = smoothstep(0.5, 0.0, d);', '  g = pow(g, 1.5);', '  vec3 col = vColor * g;',
+      '  col += vec3(1.0, 0.95, 0.80) * pow(g, 8.0) * 0.6;',
+      '  gl_FragColor = vec4(col, 1.0) * vAlpha;', '}'
+    ].join('\n');
+    var GLOW_FRAG = [
+      'varying vec3 vColor;', 'varying float vAlpha;', 'uniform float uGA;',
+      'void main() {',
+      '  vec2 pc = gl_PointCoord - vec2(0.5);', '  float d = length(pc);', '  if (d > 0.5) discard;',
+      '  float g = smoothstep(0.5, 0.0, d);', '  g = g * g;',
+      '  gl_FragColor = vec4(vColor * g, 1.0) * vAlpha * uGA;', '}'
+    ].join('\n');
+
+    function easeOutCubic(x){ return 1 - Math.pow(1 - x, 3); }
+
+    var material, glowMaterial, geometry, points, glowPoints = null, N = 0;
+    var positions, alphas, targets = [], starts = [], delays, baseY = 0;
+    function buildTree() {
+      var data = window.TreeModel.buildTargets(CONFIG.lights, {
+        height: CONFIG.height, baseRadius: CONFIG.baseRadius, wraps: CONFIG.wraps, star: CONFIG.star, colored: CONFIG.colored });
+      N = data.length;
+      positions = new Float32Array(N * 3);
+      var colors = new Float32Array(N * 3), sizes = new Float32Array(N), phases = new Float32Array(N), speeds = new Float32Array(N);
+      alphas = new Float32Array(N); delays = new Float32Array(N); targets = []; starts = [];
+      var formSpan = Math.max(0.001, CONFIG.riseDuration - CONFIG.travel);
+      for (var i = 0; i < N; i++) {
+        var d = data[i];
+        var tr = Math.sqrt(d.x * d.x + d.z * d.z), ta = Math.atan2(d.z, d.x), ty = d.y;
+        targets.push({ tr: tr, ta: ta, ty: ty });
+        starts.push({ sr: 0.02, sa: ta + CONFIG.spiralSpin * Math.PI * 2, sy: 0 });
+        var BR = CONFIG.bright;
+        colors[i*3] = d.r * d.bright * BR; colors[i*3+1] = d.g * d.bright * BR; colors[i*3+2] = d.b * d.bright * BR;
+        sizes[i] = d.size * (0.75 + Math.random() * 0.6);
+        phases[i] = Math.random() * Math.PI * 2; speeds[i] = 0.35 + Math.random() * 1.7; alphas[i] = 0;
+        var hy = CONFIG.height > 0 ? ty / CONFIG.height : 0; hy = Math.max(0, Math.min(1, hy));
+        delays[i] = hy * formSpan;
+      }
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+      geometry.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      points = new THREE.Points(geometry, material); points.frustumCulled = false;
+    }
+
+    var renderer, scene, camera, placement, spinner, startTime = 0;
+    var videoTex, bgScene, bgCam, bgMesh;
+    var video = document.getElementById('cam');
+    var _camQuat = new THREE.Quaternion();
+
+    function setup() {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.domElement.className = 'gl';
+      document.body.appendChild(renderer.domElement);
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
+
+      videoTex = new THREE.VideoTexture(video);
+      videoTex.minFilter = THREE.LinearFilter; videoTex.magFilter = THREE.LinearFilter;
+      bgScene = new THREE.Scene(); bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2),
+        new THREE.MeshBasicMaterial({ map: videoTex, depthTest: false, depthWrite: false }));
+      bgScene.add(bgMesh); renderer.autoClear = false;
+
+      material = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uTwSpeed: { value: CONFIG.twinkleSpeed }, uTwAmt: { value: CONFIG.twinkleAmount }, uSize: { value: CONFIG.pointSize } },
+        vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
+      glowMaterial = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uTwSpeed: { value: CONFIG.twinkleSpeed }, uTwAmt: { value: CONFIG.twinkleAmount },
+          uSize: { value: CONFIG.pointSize * CONFIG.glowMul }, uGA: { value: CONFIG.glowAlpha } },
+        vertexShader: VERT, fragmentShader: GLOW_FRAG, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending });
+
+      buildTree(); points.renderOrder = 2;
+      spinner = new THREE.Group();
+      if (CONFIG.glow) { glowPoints = new THREE.Points(geometry, glowMaterial); glowPoints.frustumCulled = false; glowPoints.renderOrder = 1; spinner.add(glowPoints); }
+      spinner.add(points);
+
+      placement = new THREE.Group();
+      placement.position.set(0, -CONFIG.drop, -CONFIG.dist); placement.scale.setScalar(CONFIG.scale);
+      placement.add(spinner); scene.add(placement); placement.visible = false;
+      window.addEventListener('resize', onResize);
+    }
+    function onResize() {
+      if (!camera) return;
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    function coverBg() {
+      if (!videoTex || !video.videoWidth) return;
+      var vA = video.videoWidth / video.videoHeight, sA = window.innerWidth / window.innerHeight;
+      if (vA > sA) { var r = sA / vA; videoTex.repeat.set(r, 1); videoTex.offset.set((1 - r) / 2, 0); }
+      else { var r2 = vA / sA; videoTex.repeat.set(1, r2); videoTex.offset.set(0, (1 - r2) / 2); }
+    }
+
+    var orient = { alpha: null, beta: 0, gamma: 0 }, screenAngle = 0;
+    var zee = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion();
+    var q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); var euler = new THREE.Euler();
+    function deviceQuat(out) {
+      var a = THREE.MathUtils.degToRad(orient.alpha || 0), b = THREE.MathUtils.degToRad(orient.beta || 0),
+          g = THREE.MathUtils.degToRad(orient.gamma || 0), o = THREE.MathUtils.degToRad(screenAngle || 0);
+      euler.set(b, a, -g, 'YXZ'); out.setFromEuler(euler); out.multiply(q1); out.multiply(q0.setFromAxisAngle(zee, -o)); return out;
+    }
+    function updateCamera() { if (orient.alpha === null) return; deviceQuat(_camQuat); camera.quaternion.copy(_camQuat); }
+    function onOrient(e) { if (e.alpha === null && e.beta === null) return; orient.alpha = e.alpha; orient.beta = e.beta; orient.gamma = e.gamma; }
+    function readScreenAngle() { screenAngle = (screen.orientation && screen.orientation.angle) || window.orientation || 0; }
+
+    var touchStart = null, placed = false, curScale = CONFIG.scale;
+    function bindTouch() {
+      var el = renderer.domElement;
+      el.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) { var dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY;
+          touchStart = { mode: 'pinch', dist: Math.hypot(dx, dy), scale: placement.scale.x };
+        } else if (e.touches.length === 1) { touchStart = { mode: 'drag', x: e.touches[0].clientX, y: e.touches[0].clientY, px: placement.position.x, pz: placement.position.z }; }
+      }, { passive: true });
+      el.addEventListener('touchmove', function (e) {
+        if (!touchStart) return;
+        if (touchStart.mode === 'pinch' && e.touches.length === 2) {
+          var dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY, d = Math.hypot(dx, dy);
+          var s = Math.max(0.25, Math.min(5, touchStart.scale * d / touchStart.dist)); placement.scale.setScalar(s); curScale = s;
+        } else if (touchStart.mode === 'drag' && e.touches.length === 1) {
+          var mx = (e.touches[0].clientX - touchStart.x) / window.innerWidth, my = (e.touches[0].clientY - touchStart.y) / window.innerHeight;
+          placement.position.x = Math.max(-3, Math.min(3, touchStart.px + mx * 4));
+          placement.position.z = Math.max(-6, Math.min(-0.5, touchStart.pz + my * 4));
+        }
+      }, { passive: true });
+      el.addEventListener('touchend', function (e) { if (e.touches.length === 0) touchStart = null; }, { passive: true });
+      var lastTap = 0;
+      el.addEventListener('touchend', function () { var now = Date.now(); if (now - lastTap < 300) startTime = performance.now(); lastTap = now; }, { passive: true });
+    }
+
+    var _dir = new THREE.Vector3();
+    function placeHere() {
+      camera.updateMatrixWorld(true);
+      var ndcY = 1 - 2 * CONFIG.aimY;
+      _dir.set(0, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
+      placement.position.copy(camera.position).addScaledVector(_dir, CONFIG.dist);
+      placement.position.y -= CONFIG.drop;
+      placement.scale.setScalar(curScale); placement.visible = true;
+      startTime = performance.now(); placed = true;
+      document.getElementById('greeting').style.display = 'block';
+    }
+
+    function update() {
+      if (!placed) { updateCamera(); return; }
+      updateCamera();
+      var elapsed = (performance.now() - startTime) / 1000;
+      for (var i = 0; i < N; i++) {
+        var p = (elapsed - delays[i]) / CONFIG.travel; p = Math.max(0, Math.min(1, p));
+        var e = easeOutCubic(p), tg = targets[i], st = starts[i];
+        var radius = lerp(st.sr, tg.tr, e), angle = lerp(st.sa, tg.ta, e), y = lerp(st.sy, tg.ty, e);
+        positions[i*3] = Math.cos(angle) * radius; positions[i*3+1] = y; positions[i*3+2] = Math.sin(angle) * radius; alphas[i] = p;
+      }
+      geometry.getAttribute('position').needsUpdate = true; geometry.getAttribute('aAlpha').needsUpdate = true;
+      material.uniforms.uTime.value = elapsed; if (glowMaterial) glowMaterial.uniforms.uTime.value = elapsed;
+      var formed = Math.min(1, elapsed / CONFIG.riseDuration);
+      spinner.position.y = baseY + Math.sin(elapsed * CONFIG.floatSpeed) * CONFIG.floatAmp * formed;
+      spinner.rotation.y = elapsed * CONFIG.autoSpin;
+    }
+
+    // ---- scatta foto (senza bottoni/mirino) e condividi ----
+    function drawGreetingOn(c, W, H) {
+      var scale = H / window.innerHeight, fs = 46 * scale, gap = 10 * scale;
+      c.textAlign = 'left'; c.textBaseline = 'top';
+      c.font = '400 ' + fs + 'px "Snell Roundhand","Brush Script MT",cursive';
+      var t1 = 'Auguri', nm = currentName();
+      var w1 = c.measureText(t1).width, w2 = c.measureText(nm).width, total = w1 + gap + w2;
+      var x = (W - total) / 2, y = H * 0.07;
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 6 * scale; c.shadowOffsetY = 2 * scale;
+      c.fillStyle = '#fdf6e6'; c.fillText(t1, x, y);
+      c.fillStyle = '#ffce5a'; c.fillText(nm, x + w1 + gap, y);
+      c.restore();
+    }
+    function takePhoto() {
+      try {
+        if (!renderer || !placed) { showErr('Prima premi «disegnalo qui».'); setTimeout(function(){ err.style.display='none'; }, 1800); return; }
+        var glc = renderer.domElement;
+        var out = document.createElement('canvas'); out.width = glc.width; out.height = glc.height;
+        var c = out.getContext('2d');
+        c.drawImage(glc, 0, 0, out.width, out.height);        // camera + albero + stella
+        try { c.drawImage(sky, 0, 0, out.width, out.height); } catch (e) {}  // cielo stellato (fasce)
+        drawGreetingOn(c, out.width, out.height);             // scritta "Auguri <nome>"
+        out.toBlob(function (b) { if (b) sharePhoto(b); else showErr('Foto non riuscita, riprova.'); }, 'image/png');
+      } catch (e) { showErr('Foto: ' + (e && e.message ? e.message : e)); }
+    }
+    function sharePhoto(blob) {
+      var file = null;
+      try { file = new File([blob], 'auguri-albero.png', { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: 'Auguri', text: 'Auguri ' + currentName() + '!' }).catch(function () {});
+      } else { showPhotoOverlay(blob); }
+    }
+    var _photoURL = null;
+    function showPhotoOverlay(blob) {
+      if (_photoURL) { try { URL.revokeObjectURL(_photoURL); } catch (e) {} }
+      _photoURL = URL.createObjectURL(blob);
+      document.getElementById('photoImg').src = _photoURL;
+      document.getElementById('photoOverlay').style.display = 'flex';
+    }
+    document.getElementById('photoClose').addEventListener('click', function () {
+      document.getElementById('photoOverlay').style.display = 'none';
+    });
+
+    async function goAR() {
+      orb.classList.remove('show'); setTimeout(function(){ orb.style.display = 'none'; }, 700);
+      // le parole spariscono, si apre la finestra sulla camera (resta la musica)
+      stage.style.transition = 'opacity 0.8s ease'; stage.style.opacity = '0';
+      revealTarget = 1;                                  // morph azzurro -> trasparente
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+        }
+        readScreenAngle();
+        window.addEventListener('deviceorientation', onOrient, true);
+        window.addEventListener('orientationchange', readScreenAngle);
+        var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        video.srcObject = stream; await video.play();
+        setup(); bindTouch();
+        renderer.setAnimationLoop(function () {
+          try { update(); coverBg(); renderer.clear(); renderer.render(bgScene, bgCam); renderer.render(scene, camera); }
+          catch (e) { showErr('Loop: ' + (e && e.message ? e.message : e)); }
+        });
+        var ret = document.getElementById('reticle'); ret.style.top = (CONFIG.aimY * 100) + '%'; ret.style.display = 'block';
+        document.getElementById('controls').style.display = 'flex';
+        document.getElementById('place').addEventListener('click', placeHere);
+        document.getElementById('shot').addEventListener('click', takePhoto);
+        setTimeout(function () { if (video.videoWidth === 0) showErr('La fotocamera non si attiva. Ricarica o apri in Safari.'); }, 2000);
+      } catch (e) { showErr('Avvio AR: ' + (e && e.message ? e.message : e)); }
+    }
+  </script>
+</body>
+</html>
