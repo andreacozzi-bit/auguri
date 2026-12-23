@@ -326,6 +326,7 @@
     function begin() {
       started = true;
       document.getElementById('start').style.display = 'none';
+      document.getElementById('hint').style.display = 'none';
       try { music.currentTime = 0; music.volume = 0.0; music.play(); } catch (e) {}
       // dissolvenza d'ingresso della musica
       var v = 0; var fin = setInterval(function () { v += 0.06; music.volume = Math.min(0.72, v); if (v >= 0.72) clearInterval(fin); }, 90);
@@ -333,6 +334,14 @@
       introRAF = requestAnimationFrame(introFrame);
     }
     document.getElementById('start').addEventListener('click', begin);
+
+    // avviso se la pagina è aperta dentro un browser "in-app" (WhatsApp, Instagram, Facebook, WebView Android):
+    // lì la fotocamera può essere bloccata -> suggerisci di aprirla in Chrome/Safari
+    if (/(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat|; wv\))/i.test(navigator.userAgent)) {
+      var _h = document.getElementById('hint');
+      _h.textContent = 'Per la fotocamera, apri in Chrome o Safari';
+      _h.style.display = 'block';
+    }
 
     // ---- trascinamento col dito: scorri le parole avanti/indietro; se lasci, riprende da solo ----
     function dragReady() { return introT0 !== null && !arStarted && (performance.now() - introT0) / 1000 >= LEADIN; }
@@ -495,7 +504,10 @@
       euler.set(b, a, -g, 'YXZ'); out.setFromEuler(euler); out.multiply(q1); out.multiply(q0.setFromAxisAngle(zee, -o)); return out;
     }
     function updateCamera() { if (orient.alpha === null) return; deviceQuat(_camQuat); camera.quaternion.copy(_camQuat); }
-    function onOrient(e) { if (e.alpha === null && e.beta === null) return; orient.alpha = e.alpha; orient.beta = e.beta; orient.gamma = e.gamma; }
+    var relOK = false;   // true se l'evento 'deviceorientation' normale dà l'azimut (iOS + molti Android)
+    function onOrient(e) { if (e.alpha === null || e.alpha === undefined) return; relOK = true; orient.alpha = e.alpha; orient.beta = e.beta; orient.gamma = e.gamma; }
+    // fallback Android: certi telefoni forniscono l'azimut SOLO su 'deviceorientationabsolute' (usato solo se il normale non lo dà, così iOS resta identico e niente jitter)
+    function onOrientAbs(e) { if (relOK || e.alpha === null || e.alpha === undefined) return; orient.alpha = e.alpha; orient.beta = e.beta; orient.gamma = e.gamma; }
     function readScreenAngle() { screenAngle = (screen.orientation && screen.orientation.angle) || window.orientation || 0; }
 
     var touchStart = null, placed = false, curScale = CONFIG.scale;
@@ -593,6 +605,7 @@
         }
         readScreenAngle();
         window.addEventListener('deviceorientation', onOrient, true);
+        window.addEventListener('deviceorientationabsolute', onOrientAbs, true);
         window.addEventListener('orientationchange', readScreenAngle);
         var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
         video.srcObject = stream; await video.play();
@@ -605,8 +618,8 @@
         document.getElementById('controls').style.display = 'flex';
         document.getElementById('place').addEventListener('click', placeHere);
         document.getElementById('shot').addEventListener('click', takePhoto);
-        setTimeout(function () { if (video.videoWidth === 0) showErr('La fotocamera non si attiva. Ricarica o apri in Safari.'); }, 2000);
-      } catch (e) { showErr('Avvio AR: ' + (e && e.message ? e.message : e)); }
+        setTimeout(function () { if (video.videoWidth === 0) showErr('La fotocamera non si attiva. Apri la pagina in Chrome (Android) o Safari (iPhone), non nel browser di WhatsApp.'); }, 2000);
+      } catch (e) { showErr('Fotocamera/sensori non disponibili. Apri in Chrome (Android) o Safari (iPhone), non dentro WhatsApp.'); }
     }
   </script>
 </body>
