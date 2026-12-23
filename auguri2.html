@@ -8,7 +8,8 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #04091c;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f6f1e6;
-      -webkit-tap-highlight-color: transparent; touch-action: none; }
+      -webkit-tap-highlight-color: transparent; touch-action: none;
+      -webkit-user-select: none; user-select: none; }
 
     /* fotocamera: sorgente della texture WebGL (occlusa dal canvas gl) */
     video#cam { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0; background: #000; }
@@ -251,12 +252,11 @@
     //  INTRO: parole che salgono (lente: piccole+bianche -> grandi+oro -> via)
     // ======================================================================
     var LINES = [
-      "Quest'anno niente pezzo di legno.",
-      "Francamente mi sono un po' rotto i coglioni di 'sti lavoretti.",
-      "Ma che faccio, ti lascio senza una minchiata per Natale?",
-      "E allora eccoti l'alberello:",
-      "lo piazzi dove vuoi, senza bisogno di addobbare niente,",
-      "lo zummi, lo restringi e se sposti la telecamera lui resta lì ad aspettarti,",
+      "Ma potevo lasciarti senza una pirlata per Natale?",
+      "Naaaa.",
+      "E allora beccati il centrotavola:",
+      "piazzalo dove vuoi, zummalo, stringilo,",
+      "e se giri la telecamera lui resta lì ad aspettarti,",
       "e alla fine puoi pure fotografarlo.",
       "Eh, lo so, è finto.",
       "Ma si può avere tutto dalla vita?"
@@ -266,55 +266,38 @@
       var d = document.createElement('div'); d.className = 'line'; d.textContent = txt;
       stage.appendChild(d); return d;
     });
-    var SPL = 2.5;                 // secondi per RIGA VISIVA (velocità base di scorrimento)
-    var LEADIN = 1.5;              // la musica suona da sola prima delle parole (dimezzato)
+    var SPL = 2.6;                 // secondi per avanzare di una frase: velocità COSTANTE, uguale per tutte
+    var LEADIN = 1.5;              // la musica suona da sola prima delle parole
     var lineGap, introT0 = null, introRAF = null, introEnded = false;
-    var weights = [], sched = null;   // peso per frase (quante righe visive occupa) + schedule tempo→scroll
-    function measureWeights() {
-      var lh = parseFloat(getComputedStyle(els[0]).fontSize) * 1.25; // altezza di una riga visiva (line-height 1.25)
-      weights = els.map(function (el) {
-        var rows = Math.max(1, Math.round(el.getBoundingClientRect().height / lh));
-        return 1 + 0.85 * (rows - 1);    // 1 riga=1x, 2 righe≈1.85x, 3 righe≈2.7x di tempo
-      });
-    }
-    function layoutIntro() { lineGap = Math.max(96, window.innerHeight * 0.155); measureWeights(); sched = null; }
-    layoutIntro(); window.addEventListener('resize', layoutIntro);
+    var scroll = 0, lastNow = null;                 // posizione corrente dello scorrimento + timestamp ultimo frame
+    var dragging = false, dragY0 = 0, dragS0 = 0;   // trascinamento col dito (avanti/indietro)
+    var arStarted = false;                          // true quando si entra in AR (stop intro + drag)
+
+    function sStartOf(vh) { return -(vh * 0.5 + 40); }                          // la 1ª frase entra dal bordo basso
+    function orbAtOf(vh)  { return (LINES.length - 1) * lineGap + vh * 0.35; }  // oltre l'ultima frase compare l'orb
+    function layoutIntro() { lineGap = Math.max(96, window.innerHeight * 0.155); }
+    layoutIntro();
+    scroll = sStartOf(window.innerHeight);
+    window.addEventListener('resize', function () {
+      var keep = scroll; layoutIntro();
+      scroll = (introT0 === null) ? sStartOf(window.innerHeight) : keep;
+    });
     function lerp(a, b, t) { return a + (b - a) * t; }
-    // costruisce i segmenti (tempo→scroll): ogni frase "dura" SPL*peso; la velocità rallenta sulle frasi lunghe
-    function buildSchedule(vh) {
-      var last = LINES.length - 1, segs = [], tAcc = 0;
-      var sStart = -(vh * 0.5 + 40);
-      var tEntry = SPL * weights[0] * ((0 - sStart) / lineGap);   // entrata: dal bordo basso al centro della 1ª frase
-      segs.push({ t0: 0, t1: tEntry, s0: sStart, s1: 0 }); tAcc = tEntry;
-      for (var i = 1; i <= last; i++) {
-        var dt = SPL * weights[i];
-        segs.push({ t0: tAcc, t1: tAcc + dt, s0: (i - 1) * lineGap, s1: i * lineGap }); tAcc += dt;
-      }
-      var orbAt = last * lineGap + vh * 0.35;
-      var dtail = SPL * weights[last] * ((orbAt - last * lineGap) / lineGap);
-      segs.push({ t0: tAcc, t1: tAcc + dtail, s0: last * lineGap, s1: orbAt });
-      return segs;
-    }
-    function scrollAt(t, vh) {
-      if (!sched) sched = buildSchedule(vh);
-      var segs = sched;
-      for (var k = 0; k < segs.length; k++) {
-        var sg = segs[k];
-        if (t < sg.t1 || k === segs.length - 1) {
-          var p = (t - sg.t0) / (sg.t1 - sg.t0);
-          return sg.s0 + (sg.s1 - sg.s0) * p;   // k ultimo: p può superare 1 (prosegue oltre l'orb)
-        }
-      }
-    }
 
     function introFrame(now) {
-      var t = (now - introT0) / 1000 - LEADIN;      // le parole partono dopo LEADIN
       var vh = window.innerHeight, last = LINES.length - 1;
-      if (t < 0) { for (var j = 0; j < els.length; j++) els[j].style.opacity = 0;
-        introRAF = requestAnimationFrame(introFrame); return; }
-      var scroll = scrollAt(t, vh);                     // scorrimento rallentato sulle frasi lunghe (vedi scrollAt)
-      var scrollCenterLast = last * lineGap;
-      var orbAt = scrollCenterLast + vh * 0.35;         // l'orb compare mentre l'ultima riga sparisce in alto
+      var sStart = sStartOf(vh), orbAt = orbAtOf(vh);
+      var elapsed = (now - introT0) / 1000;
+      var dt = (lastNow === null) ? 0 : Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      if (elapsed < LEADIN) {                           // la musica suona da sola, parole ancora nascoste
+        scroll = sStart;
+        for (var j = 0; j < els.length; j++) els[j].style.opacity = 0;
+        introRAF = requestAnimationFrame(introFrame); return;
+      }
+      if (!dragging) scroll += (lineGap / SPL) * dt;    // se non tocchi, avanza da solo a velocità costante
+      if (scroll < sStart) scroll = sStart;             // non si torna prima dell'inizio
+      if (scroll > orbAt)  scroll = orbAt;              // non si va oltre la fine
       var sigma = lineGap * 0.8;
       for (var i = 0; i < els.length; i++) {
         var offset = i * lineGap - scroll;
@@ -334,7 +317,9 @@
           '0 0 ' + (3 + 5 * f).toFixed(1) + 'px rgba(255,246,220,' + (0.22 + 0.6 * f).toFixed(2) + '), ' +
           '0 0 ' + (11 + 22 * f).toFixed(0) + 'px rgba(255,212,142,' + (0.14 + 0.34 * f).toFixed(2) + ')';
       }
-      if (scroll >= orbAt && !introEnded) { introEnded = true; showOrb(); }
+      // l'orb appare raggiunta la fine; se trascini indietro sparisce e ricompare quando torni in fondo
+      if (scroll >= orbAt) { if (!introEnded) { introEnded = true; showOrb(); } }
+      else if (introEnded) { introEnded = false; hideOrb(); }
       introRAF = requestAnimationFrame(introFrame);
     }
 
@@ -344,13 +329,29 @@
       try { music.currentTime = 0; music.volume = 0.0; music.play(); } catch (e) {}
       // dissolvenza d'ingresso della musica
       var v = 0; var fin = setInterval(function () { v += 0.06; music.volume = Math.min(0.72, v); if (v >= 0.72) clearInterval(fin); }, 90);
-      introT0 = performance.now();
+      introT0 = performance.now(); lastNow = null;
       introRAF = requestAnimationFrame(introFrame);
     }
     document.getElementById('start').addEventListener('click', begin);
 
+    // ---- trascinamento col dito: scorri le parole avanti/indietro; se lasci, riprende da solo ----
+    function dragReady() { return introT0 !== null && !arStarted && (performance.now() - introT0) / 1000 >= LEADIN; }
+    window.addEventListener('pointerdown', function (e) {
+      if (!dragReady()) return;
+      dragging = true; dragY0 = e.clientY; dragS0 = scroll;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      scroll = dragS0 + (dragY0 - e.clientY);    // dito verso l'alto = avanti, verso il basso = indietro
+      e.preventDefault();
+    }, { passive: false });
+    function endDrag() { dragging = false; }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+
     var orb = document.getElementById('orb');
     function showOrb() { orb.classList.add('show'); }
+    function hideOrb() { orb.classList.remove('show'); }
     orb.querySelector('.light').addEventListener('click', goAR);
 
     // ======================================================================
@@ -581,6 +582,7 @@
     });
 
     async function goAR() {
+      arStarted = true; dragging = false; cancelAnimationFrame(introRAF);   // ferma intro e trascinamento
       orb.classList.remove('show'); setTimeout(function(){ orb.style.display = 'none'; }, 700);
       // le parole spariscono, si apre la finestra sulla camera (resta la musica)
       stage.style.transition = 'opacity 0.8s ease'; stage.style.opacity = '0';
